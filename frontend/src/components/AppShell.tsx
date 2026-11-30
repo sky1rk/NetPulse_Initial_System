@@ -1,12 +1,20 @@
-import { useState } from "react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, Outlet, useLocation } from "react-router-dom";
 import { AccessControl, AdminAccess } from "./Access";
-import { Icon } from "./icons";
+import { Icon, type IconName } from "./icons";
+import "./workspace.css";
 
-const networkTabs = [
-  ["/", "Devices"], ["/analytics", "Performance"], ["/topology", "Topology"], ["/overview", "Activity"],
+const destinations: { path: string; title: string; icon: IconName; group: string }[] = [
+  { path: "/", title: "Devices", icon: "devices", group: "Network" },
+  { path: "/analytics", title: "Performance", icon: "analytics", group: "Network" },
+  { path: "/topology", title: "Topology", icon: "topology", group: "Network" },
+  { path: "/overview", title: "Activity", icon: "overview", group: "Network" },
+  { path: "/discovery", title: "Discovery", icon: "discovery", group: "Network" },
+  { path: "/diagnostics", title: "Recommendations", icon: "diagnostics", group: "Diagnostics" },
+  { path: "/security", title: "Service checks", icon: "security", group: "Diagnostics" },
+  { path: "/reports", title: "Reports", icon: "reports", group: "Workspace" },
+  { path: "/settings", title: "Settings", icon: "settings", group: "Workspace" },
 ];
-const diagnosticTabs = [["/diagnostics", "Recommendations"], ["/security", "Service checks"]];
 
 function ThemeToggle() {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
@@ -26,44 +34,77 @@ function ThemeToggle() {
 export default function AppShell() {
   const { pathname } = useLocation();
   const [admin, setAdmin] = useState(false);
-  const diagnostics = /^\/(diagnostics|security)(\/|$)/.test(pathname);
-  const reports = pathname === "/reports";
-  const network = !diagnostics && !reports && pathname !== "/settings";
-  const inventory = pathname === "/" || pathname.startsWith("/devices") || pathname === "/discovery";
+  const current = destinations.find(({ path }) => path === pathname || (path === "/" && /^\/devices(?:\/|$)/.test(pathname)));
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState("");
+  const matches = destinations.filter(({ group, title }) =>
+    (group + " " + title).toLowerCase().includes(query.toLowerCase().trim()));
+  function openSwitcher() {
+    setQuery("");
+    if (!dialog.current?.open) dialog.current?.showModal();
+  }
+  useEffect(() => {
+    function shortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" &&
+          !document.querySelector("dialog[open]")) {
+        event.preventDefault();
+        openSwitcher();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
 
   return (
     <AdminAccess.Provider value={admin}>
       <a href="#main-content" className="skip-link">Skip to content</a>
-      <header className="masthead">
-        <div className="masthead-inner">
-          <NavLink to="/" className="product">
+      <div className="console-layout">
+        <aside className="console-rail">
+          <Link to="/" className="product">
             <span className="product-mark"><Icon name="pulse" /></span>
             <span>Net<span className="product-accent">Pulse</span></span>
-          </NavLink>
-          <nav className="primary-nav" aria-label="Main navigation">
-            <NavLink to="/" end className={network ? "current" : ""}><Icon name="topology" />Network</NavLink>
-            <NavLink to="/diagnostics" className={diagnostics ? "current" : ""}><Icon name="diagnostics" />Diagnostics</NavLink>
-            <NavLink to="/reports" className={reports ? "current" : ""}><Icon name="reports" />Reports</NavLink>
+          </Link>
+          <nav aria-label="Main navigation">
+            {["Network", "Diagnostics", "Workspace"].map(group => <section key={group}>
+              <h2>{group}</h2>
+              {destinations.filter(item => item.group === group).map(item =>
+                <Link key={item.path} to={item.path} aria-current={current === item ? "page" : undefined}>
+                  <Icon name={item.icon} />{item.title}
+                </Link>)}
+            </section>)}
           </nav>
-          <div className="account-actions">
+        </aside>
+        <div className="console-body">
+          <header className="console-bar">
+            <button type="button" className="console-switch" onClick={openSwitcher}>
+              <Icon name="search" /><span>Find a page</span><kbd>Ctrl / ⌘ K</kbd>
+            </button>
+            <div className="account-actions">
             <span>{admin ? "Administrator" : "Read only"}</span>
             <ThemeToggle />
             <AccessControl admin={admin} change={setAdmin} />
-          </div>
+            </div>
+          </header>
+          <main id="main-content" className="content"><Outlet /></main>
         </div>
-      </header>
-      {(network || diagnostics) && (
-        <div className="section-nav">
-          <nav aria-label={network ? "Network views" : "Diagnostic views"}>
-            {(network ? networkTabs : diagnosticTabs).map(([url, label]) => (
-              <NavLink key={url} to={url} end className={({ isActive }) =>
-                isActive || (url === "/" && inventory) ? "current" : ""}>{label}</NavLink>
-            ))}
-          </nav>
-        </div>
-      )}
-      <main id="main-content" className="content"><Outlet /></main>
-      <footer className="workspace-footer"><NavLink to="/settings"><Icon name="settings" className="h-4 w-4" />Settings</NavLink></footer>
+      </div>
+      <dialog ref={dialog} className="page-switcher" aria-label="Find a page">
+        <form onSubmit={event => {
+          event.preventDefault();
+          dialog.current?.querySelector<HTMLAnchorElement>("nav a")?.click();
+        }}>
+          <Icon name="search" />
+          <input aria-label="Search pages" autoFocus placeholder="Find a page…" value={query}
+            onChange={event => setQuery(event.target.value)} />
+          <button type="button" aria-label="Close page search" onClick={() => dialog.current?.close()}><Icon name="close" /></button>
+        </form>
+        <nav aria-label="Matching pages">
+          {matches.map(item => <Link key={item.path} to={item.path} onClick={() => dialog.current?.close()}>
+            <Icon name={item.icon} /><span>{item.title}</span><small>{item.group}</small>
+          </Link>)}
+          {!matches.length && <p role="status">No matching pages.</p>}
+        </nav>
+      </dialog>
     </AdminAccess.Provider>
   );
 }

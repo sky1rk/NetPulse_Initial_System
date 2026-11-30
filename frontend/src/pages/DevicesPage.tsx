@@ -1,6 +1,7 @@
 import { Icon } from "../components/icons";
 import { useAdmin } from "../components/Access";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import "./inventory.css";
 import { Link } from "react-router-dom";
 
 import {
@@ -26,6 +27,7 @@ const STATUS_OPTIONS = [
   { value: "not_tested", label: "Not tested" },
   { value: "error", label: "Probe error" },
 ];
+const PAGE_SIZE = 25;
 
 export default function DevicesPage({ networkHome = false }: { networkHome?: boolean }) {
   const admin = useAdmin();
@@ -34,18 +36,44 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
   const [status, setStatus] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+
+  useEffect(() => {
+    const next = searchInput.trim();
+    if (next === search) return;
+    const timer = window.setTimeout(() => { setOffset(0); setSearch(next); }, 220);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, search]);
+
+  function filterStatus(value: string) {
+    setOffset(0);
+    setStatus(value);
+  }
+
+  function clearFilters() {
+    setOffset(0);
+    setSearchInput("");
+    setSearch("");
+    setStatus("");
+  }
 
   const { data, loading, error, refetch } = useAsync(
     () =>
       api.devices({
         status: status || undefined,
         search: search || undefined,
-        limit: 100,
+        limit: PAGE_SIZE,
+        offset,
       }),
-    [status, search],
+    [status, search, offset],
   );
 
-  const hasFilters = Boolean(status || search);
+  const hasFilters = Boolean(status || searchInput || search);
+  useEffect(() => {
+    if (data && !loading && data.offset === offset && offset > 0 && offset >= data.total) {
+      setOffset(Math.max(0, Math.floor((data.total - 1) / PAGE_SIZE) * PAGE_SIZE));
+    }
+  }, [data, loading, offset]);
   const summary = overview.data;
   const distribution = summary ? [
     { ...STATUS_OPTIONS[1], count: summary.responding_hosts },
@@ -55,7 +83,7 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
   ].filter(({ count }) => count > 0) : [];
 
   return (
-    <div className="space-y-6">
+    <div className="inventory-page space-y-6">
       <PageHeader
         title={networkHome ? "Local network" : "Devices"}
         description={network.data?.network_cidr && (
@@ -99,15 +127,27 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
               {distribution.map(({ value, label, count }) => (
                 <li key={value}>
                   <button type="button" aria-pressed={status === value} onClick={() => {
-                    setSearchInput("");
-                    setSearch("");
-                    setStatus(status === value ? "" : value);
+                    filterStatus(status === value ? "" : value);
                   }}>
                     <i data-status={value} aria-hidden="true" /><span>{label}</span><b>{count}</b>
                   </button>
                 </li>
               ))}
             </ul>
+          </div>
+          <div className="inventory-telemetry">
+            <Link to="/analytics">
+              <span><Icon name="analytics" />Average latency</span>
+              <strong>{summary.avg_latency_ms == null ? "Unmeasured" : formatLatency(summary.avg_latency_ms)}</strong>
+            </Link>
+            <Link to="/analytics">
+              <span><Icon name="pulse" />Packet loss</span>
+              <strong>{summary.packet_loss_percent == null ? "Unmeasured" : formatLoss(summary.packet_loss_percent)}</strong>
+            </Link>
+            <Link to="/reports">
+              <span><Icon name="reports" />Reports</span>
+              <strong>{formatCount(summary.reports_count)}</strong>
+            </Link>
           </div>
         </section>
       )}
@@ -116,6 +156,7 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(event) => {
             event.preventDefault();
+            setOffset(0);
             setSearch(searchInput.trim());
           }}
         >
@@ -131,7 +172,7 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
                 className="field"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Find a device"
+                placeholder="Hostname, IP, MAC, or vendor"
               />
             </div>
           </div>
@@ -143,7 +184,7 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
               id="device-status"
               className="field"
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => filterStatus(event.target.value)}
             >
               {STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -153,17 +194,10 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
             </select>
           </div>
           <div className="flex gap-2">
-            <button type="submit" className="btn-primary">
-              Search
-            </button>
             <button
               type="button"
               className="btn-secondary"
-              onClick={() => {
-                setSearchInput("");
-                setSearch("");
-                setStatus("");
-              }}
+              onClick={clearFilters}
               disabled={!hasFilters}
             >
               Clear
@@ -193,9 +227,7 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
       {data ? (
         <SectionCard
           title="Devices"
-          description={`${formatCount(data.total)} matching device${data.total === 1 ? "" : "s"}${
-            data.total > data.items.length ? ` · showing the first ${data.items.length}` : ""
-          }`}
+          description={loading ? "Updating inventory…" : `${formatCount(data.total)} matching device${data.total === 1 ? "" : "s"}`}
         >
           {data.items.length === 0 ? (
             <EmptyState
@@ -210,11 +242,7 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
                   <button
                     type="button"
                     className="btn-secondary"
-                    onClick={() => {
-                      setSearchInput("");
-                      setSearch("");
-                      setStatus("");
-                    }}
+                    onClick={clearFilters}
                   >
                     Clear filters
                   </button>
@@ -261,6 +289,11 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
               </table>
             </div>
           )}
+          {data.total > PAGE_SIZE && <nav aria-label="Inventory pages" className="inventory-pagination">
+            <span aria-live="polite">{formatCount(data.offset + 1)}–{formatCount(data.offset + data.items.length)} of {formatCount(data.total)}</span>
+            <button type="button" className="btn-secondary" disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Previous</button>
+            <button type="button" className="btn-secondary" disabled={loading || offset + PAGE_SIZE >= data.total} onClick={() => setOffset(offset + PAGE_SIZE)}>Next</button>
+          </nav>}
         </SectionCard>
       ) : null}
     </div>

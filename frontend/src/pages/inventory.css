@@ -1,0 +1,48 @@
+.inventory-page .device-pulse {
+  grid-template-columns: clamp(112px, 14vw, 160px) minmax(0, 1fr);
+  gap: 24px clamp(24px, 4vw, 48px);
+  padding: clamp(22px, 3.5vw, 38px);
+  background: radial-gradient(ellipse at top left, #304979 0%, transparent 65%),
+    linear-gradient(110deg, #172b48, #122332 72%, #14343b);
+  border-color: #385167;
+}
+.inventory-page .signal-dial {
+  width: min(100%, 138px);
+  border: 3px solid #8de8df;
+  background: radial-gradient(circle, #214861, #132a40);
+  box-shadow: 0 0 0 5px #a1e4ff10, inset 0 0 22px #81fff811;
+}
+.inventory-page .dial-ring { inset: -9px; border-color: #8bc8d58c; }
+.inventory-page .dial-pulse { color: #9ef1ec; }
+.inventory-page .signal-dial p { color: #c5e0ed; }
+.inventory-telemetry {
+  grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid #ffffff26; padding-top: 14px;
+}
+.inventory-telemetry a {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 5px;
+  padding: 8px 12px; border-radius: 8px; color: #effaff;
+}
+.inventory-telemetry a:hover, .inventory-telemetry a:focus-visible { background: #ffffff12; }
+.inventory-telemetry span { display: flex; align-items: center; gap: 7px; color: #bcd3df; font-size: .8125rem; }
+.inventory-telemetry svg { width: 15px; height: 15px; color: #91e2d9; }
+.inventory-page .inventory-telemetry strong { font-size: clamp(.95rem, 2vw, 1.4rem); letter-spacing: -.03em; }
+.inventory-page .inventory-toolbar {
+  background: var(--surface); padding: 16px; border: 1px solid var(--line); border-radius: 14px;
+}
+.inventory-pagination {
+  display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+  padding-top: 14px; color: var(--muted); font-size: .875rem;
+}
+.inventory-pagination span { margin-right: auto; font-variant-numeric: tabular-nums; }
+@media (max-width: 580px) {
+  .inventory-page .device-pulse { grid-template-columns: 82px minmax(0, 1fr); gap: 18px; padding: 20px 16px; }
+  .inventory-page .signal-dial { margin: 0; width: 72px; }
+  .inventory-page .signal-dial strong { font-size: 1.45rem; }
+  .inventory-page .signal-dial p { font-size: .75rem; }
+  .inventory-page .signal-dial .dial-pulse { width: 14px; height: 14px; }
+  .inventory-page .pulse-visual h2 { font-size: 1.2rem; }
+  .inventory-telemetry a { padding: 6px 2px; }
+  .inventory-telemetry span { font-size: .75rem; }
+  .inventory-telemetry svg { display: none; }
+}

@@ -6,7 +6,9 @@ triggering condition.  Rules never claim a definitive root cause.
 
 from __future__ import annotations
 
-from sqlalchemy import func, select
+from datetime import datetime
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
@@ -15,7 +17,6 @@ from app.models import (
     Device,
     MonitoringObservation,
     PingTest,
-    SecurityFinding,
     SecurityScan,
 )
 from app.services.errors import NetPulseError
@@ -23,33 +24,19 @@ from app.services.errors import NetPulseError
 _SEVERITY_ORDER = {"warning": 0, "review": 1, "info": 2}
 
 
-def _latest_ping_test(db: Session, device_id: int) -> PingTest | None:
-    return db.scalars(
-        select(PingTest)
-        .where(PingTest.device_id == device_id, PingTest.status == "completed")
-        .order_by(PingTest.completed_at.desc())
-        .limit(1)
-    ).first()
+def _device_recommendations(db: Session, device: Device, window: tuple[datetime, datetime] | None):
+    def recent(model, timestamp, limit, *conditions):
+        query = select(model).where(model.device_id == device.id, *conditions)
+        if window:
+            query = query.where(timestamp.between(*window))
+            if model in (PingTest, SecurityScan):
+                query = query.where(model.started_at >= window[0])
+        return db.scalars(query.order_by(timestamp.desc(), model.id.desc()).limit(limit)).all()
 
-
-def _recent_observations(db: Session, device_id: int, limit: int = 20) -> list[MonitoringObservation]:
-    return list(
-        db.scalars(
-            select(MonitoringObservation)
-            .where(MonitoringObservation.device_id == device_id)
-            .order_by(MonitoringObservation.observed_at.desc())
-            .limit(limit)
-        ).all()
-    )
-
-
-def _latest_security_scan(db: Session, device_id: int) -> SecurityScan | None:
-    return db.scalars(
-        select(SecurityScan)
-        .where(SecurityScan.device_id == device_id, SecurityScan.status == "completed")
-        .order_by(SecurityScan.started_at.desc())
-        .limit(1)
-    ).first()
+    observations = recent(MonitoringObservation, MonitoringObservation.observed_at, 20)
+    pings = recent(PingTest, PingTest.completed_at, 1, PingTest.status == "completed")
+    scans = recent(SecurityScan, SecurityScan.completed_at, 1, SecurityScan.status == "completed")
+    return _evaluate(device, observations, next(iter(pings), None), next(iter(scans), None), window is not None)
 
 
 def _recommendation(
@@ -75,10 +62,8 @@ def _recommendation(
     }
 
 
-def _device_recommendations(db: Session, device: Device) -> list[dict]:
+def _evaluate(device, observations, latest_ping, latest_scan, report_scoped: bool) -> list[dict]:
     items: list[dict] = []
-    observations = _recent_observations(db, device.id)
-    latest_ping = _latest_ping_test(db, device.id)
 
     # Repeated no-ICMP-response observations.
     if observations:
@@ -198,8 +183,17 @@ def _device_recommendations(db: Session, device: Device) -> list[dict]:
             )
 
     # Port exposure findings from the most recent completed assessment.
-    latest_scan = _latest_security_scan(db, device.id)
     if latest_scan:
+        if latest_scan.findings and all(
+            finding.state == "filtered_or_timeout" for finding in latest_scan.findings
+        ):
+            items.append(_recommendation(
+                "DIAG-TCP-TIMEOUT", "TCP service checks were inconclusive", "info",
+                f"All {len(latest_scan.findings)} TCP checks on {device.ip_address} timed out.",
+                "If a service should be reachable, verify its listener and firewall settings.",
+                latest_scan.completed_at or latest_scan.started_at, device,
+                {"scan_id": latest_scan.id, "checks": len(latest_scan.findings)},
+            ))
         open_findings = [finding for finding in latest_scan.findings if finding.state == "open"]
         for finding in open_findings:
             if finding.port == 23:
@@ -263,10 +257,26 @@ def _device_recommendations(db: Session, device: Device) -> list[dict]:
                         {"port": finding.port, "scan_id": latest_scan.id, "state": finding.state},
                     )
                 )
+    if not observations and latest_ping is None:
+        items.append(_recommendation(
+            "DIAG-NO-DATA", "Connectivity has not been measured", "info",
+            f"No completed ping test or monitoring observation for {device.ip_address} in scope.",
+            "Run a ping test for latency and packet loss. Start monitoring to measure availability.",
+            utcnow(), device,
+        ))
+    elif not items:
+        items.append(_recommendation(
+            "DIAG-NO-ALERT" if report_scoped else "DIAG-NO-DATA",
+            "No diagnostic threshold triggered", "info",
+            f"The evaluated measurements for {device.ip_address} triggered no diagnostic rule.",
+            "Continue monitoring to compare performance over time.", utcnow(), device,
+        ))
     return items
 
 
-def build_recommendations(db: Session, device_id: int | None = None) -> list[dict]:
+def build_recommendations(db: Session, device_id: int | None = None, *,
+                          device_ids: list[int] | None = None,
+                          window: tuple[datetime, datetime] | None = None) -> list[dict]:
     if device_id is not None:
         device = db.get(Device, device_id)
         if device is None:
@@ -275,37 +285,26 @@ def build_recommendations(db: Session, device_id: int | None = None) -> list[dic
             )
         devices = [device]
     else:
-        devices = list(db.scalars(select(Device).order_by(Device.ip_address)).all())
+        query = select(Device).order_by(Device.ip_address)
+        if device_ids:
+            query = query.where(Device.id.in_(device_ids))
+        devices = list(db.scalars(query).all())
 
     items: list[dict] = []
     for device in devices:
-        items.extend(_device_recommendations(db, device))
+        items.extend(_device_recommendations(db, device, window))
 
     if not items:
-        ping_count = select(func.count(PingTest.id))
-        monitoring_count = select(func.count(MonitoringObservation.id))
-        if device_id is not None:
-            ping_count = ping_count.where(PingTest.device_id == device_id)
-            monitoring_count = monitoring_count.where(MonitoringObservation.device_id == device_id)
-        has_data = bool(db.scalar(ping_count) or db.scalar(monitoring_count))
         items.append(
             _recommendation(
                 "DIAG-NO-DATA",
                 "No evidence-based recommendations yet",
                 "info",
-                (
-                    "No rule-triggering measurements have been recorded."
-                    if has_data
-                    else "No ping tests or monitoring observations have been recorded."
-                ),
-                (
-                    "Review performance trends over time."
-                    if has_data
-                    else "Run a ping test or start monitoring to collect measurements."
-                ),
+                "No devices were available for evaluation.",
+                "Discover a device and run a ping test.",
                 utcnow(),
                 None,
-                {"devices_evaluated": len(devices), "has_measurements": has_data},
+                {"devices_evaluated": 0, "has_measurements": False},
             )
         )
 

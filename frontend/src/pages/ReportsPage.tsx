@@ -1,328 +1,143 @@
-import { useAdmin } from "../components/Access";
 import { useState } from "react";
-import { Link } from "react-router-dom";
-
-import {
-  EmptyState,
-  ErrorState,
-  InlineSpinner,
-  LoadingState,
-  Notice,
-  PageHeader,
-  SectionCard,
-  StatusBadge,
-} from "../components/ui";
+import { useAdmin } from "../components/Access";
+import { Icon } from "../components/icons";
+import { EmptyState, ErrorState, InlineSpinner, LoadingState, Notice, PageHeader, SectionCard, StatusBadge } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
-import {
-  datetimeLocalToIso,
-  displayText,
-  formatCount,
-  formatDateTime,
-  formatRange,
-  toDateTimeLocalValue,
-} from "../lib/format";
+import { datetimeLocalToIso, formatCount, formatDateTime, formatRange, toDateTimeLocalValue } from "../lib/format";
 import { api, ApiError, reportDownloadUrl, toApiError } from "../services/api";
+import type { ReportRecord } from "../types";
+import "./reports.css";
 
-function defaultRange(): { from: string; to: string } {
-  const to = new Date();
-  const from = new Date(to.getTime() - 24 * 60 * 60 * 1000);
-  return { from: toDateTimeLocalValue(from), to: toDateTimeLocalValue(to) };
+const periods = [
+  { label: "24 hours", days: 1 }, { label: "7 days", days: 7 }, { label: "30 days", days: 30 },
+];
+
+function startOfPeriod(days: number) {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 }
 
 export default function ReportsPage() {
   const admin = useAdmin();
-  const reportsState = useAsync(() => api.reports(), []);
-  const devicesState = useAsync(() => api.devices({ limit: 500 }), []);
-
+  const history = useAsync(() => api.reports(), []);
+  const devices = useAsync(() => api.devices({ limit: 500 }), []);
   const [format, setFormat] = useState<"pdf" | "csv">("pdf");
-  const [range, setRange] = useState(defaultRange);
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [generating, setGenerating] = useState(false);
-  const [generateError, setGenerateError] = useState<ApiError | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [days, setDays] = useState<number | null>(1);
+  const [from, setFrom] = useState(() => toDateTimeLocalValue(startOfPeriod(1)));
+  const [to, setTo] = useState("");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [generated, setGenerated] = useState<ReportRecord | null>(null);
+  const match = query.trim().toLowerCase();
+  const filteredDevices = devices.data?.items.filter(device =>
+    `${device.ip_address} ${device.hostname || ""}`.toLowerCase().includes(match));
 
-  const toggleDevice = (deviceId: number) => {
-    setSelectedIds((current) =>
-      current.includes(deviceId) ? current.filter((id) => id !== deviceId) : [...current, deviceId],
-    );
-  };
-
-  const generate = async () => {
-    setGenerateError(null);
-    setFeedback(null);
-    const fromIso = range.from ? datetimeLocalToIso(range.from) : null;
-    const toIso = range.to ? datetimeLocalToIso(range.to) : null;
-
-    if ((range.from && !fromIso) || (range.to && !toIso)) {
-      setGenerateError(new ApiError("INVALID_TIME_RANGE", "Enter valid start and end date/time values."));
+  async function generate() {
+    setError(null);
+    setGenerated(null);
+    const fromIso = days === null ? datetimeLocalToIso(from) : startOfPeriod(days).toISOString();
+    const toIso = days === null && to ? datetimeLocalToIso(to) : null;
+    if ((days === null && from && !fromIso) || (days === null && to && !toIso) ||
+        (fromIso && Date.parse(fromIso) >= (toIso ? Date.parse(toIso) : Date.now()))) {
+      setError(new ApiError("INVALID_TIME_RANGE", "Choose a start time earlier than the end of the report period."));
       return;
     }
-    if (fromIso && toIso && fromIso >= toIso) {
-      setGenerateError(new ApiError("INVALID_TIME_RANGE", "The start of the range must be earlier than the end."));
-      return;
-    }
-
-    setGenerating(true);
+    setBusy(true);
     try {
-      const report = await api.generateReport({
-        format,
-        from: fromIso,
-        to: toIso,
-        device_ids: selectedIds,
-      });
-      setFeedback(`Report #${report.id} generated (${report.report_type.toUpperCase()}).`);
-      reportsState.refetch();
+      const report = await api.generateReport({ format, from: fromIso, to: toIso, device_ids: selected });
+      setGenerated(report);
     } catch (reason) {
-      setGenerateError(toApiError(reason, "The report could not be generated."));
-      reportsState.refetch();
+      setError(toApiError(reason, "The report could not be generated."));
     } finally {
-      setGenerating(false);
+      setBusy(false);
+      history.refetch();
     }
-  };
+  }
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Reports"
+  return <div className="space-y-6">
+    <PageHeader title="Reports" actions={
+      <button className="btn-secondary" onClick={history.refetch} disabled={history.loading}>
+        <Icon name="refresh" className="h-4 w-4" />{history.loading ? "Refreshing…" : "Refresh history"}
+      </button>
+    } />
 
-        actions={
-          <button type="button" className="btn-secondary" onClick={reportsState.refetch} disabled={reportsState.loading}>
-            {reportsState.loading ? "Refreshing…" : "Refresh history"}
+    {admin && <SectionCard title="Create a report">
+      <form className="report-composer" onSubmit={event => { event.preventDefault(); void generate(); }}>
+        <div className="report-options">
+          <fieldset disabled={busy}>
+            <legend className="field-label">Export format</legend>
+            <div className="report-format-options">
+              {(["pdf", "csv"] as const).map(type => <label key={type} className="report-format" data-selected={format === type}>
+                <input type="radio" name="format" value={type} checked={format === type} onChange={() => setFormat(type)} />
+                <Icon name={type === "pdf" ? "reports" : "analytics"} className="report-format-icon" />
+                <span><strong>{type === "pdf" ? "PDF report" : "CSV export"}</strong>
+                  <small>{type === "pdf" ? "Formatted for sharing" : "Rows for analysis"}</small></span>
+              </label>)}
+            </div>
+          </fieldset>
+          <fieldset disabled={busy}>
+            <legend className="field-label">Report period</legend>
+            <div className="report-period">
+              {periods.map(period => <button key={period.days} type="button" aria-pressed={days === period.days}
+                onClick={() => setDays(period.days)}>{period.label}</button>)}
+              <button type="button" aria-pressed={days === null} onClick={() => {
+                if (days !== null) { setFrom(toDateTimeLocalValue(startOfPeriod(days))); setTo(""); }
+                setDays(null);
+              }}>Custom</button>
+            </div>
+            {days === null && <div className="report-date-fields">
+              <label>From (blank for 30 days)<input type="datetime-local" className="field" value={from} onChange={e => setFrom(e.target.value)} /></label>
+              <label>To (blank for now)<input type="datetime-local" className="field" value={to} onChange={e => setTo(e.target.value)} /></label>
+            </div>}
+          </fieldset>
+        </div>
+        <div className="report-selection">
+          <details className="report-scope">
+            <summary><Icon name="devices" className="h-5 w-5" /><span>Device scope<strong>
+              {selected.length ? `${formatCount(selected.length)} selected` : "All devices"}</strong></span>
+              <Icon name="chevron" className="report-chevron" /></summary>
+            <div className="report-scope-body">
+              <input type="search" aria-label="Filter report devices" placeholder="Find by name or IP" className="field" value={query}
+                onChange={e => setQuery(e.target.value)} />
+              {selected.length > 0 && <button type="button" className="link text-xs" onClick={() => setSelected([])} disabled={busy}>Use all devices</button>}
+              {devices.loading ? <LoadingState label="Loading devices…" /> : devices.error ?
+                <ErrorState title="Devices unavailable" error={devices.error} onRetry={devices.refetch} /> :
+                <div className="report-device-list">{filteredDevices?.length ? filteredDevices.map(device => <label key={device.id}>
+                  <input type="checkbox" checked={selected.includes(device.id)} disabled={busy}
+                    onChange={() => setSelected(ids => ids.includes(device.id) ? ids.filter(id => id !== device.id) : [...ids, device.id])} />
+                  <span>{device.hostname || device.ip_address}</span>{device.hostname && <small>{device.ip_address}</small>}
+                </label>) : <small>{query ? "No matching devices." : "No devices recorded."}</small>}</div>}
+            </div>
+          </details>
+          <button className="btn-primary" type="submit" disabled={busy}>
+            {busy ? <InlineSpinner label="Generating report…" /> : <><Icon name="reports" className="h-4 w-4" />Generate {format.toUpperCase()}</>}
           </button>
-        }
-      />
+        </div>
+        {error && <div className="report-feedback" role="alert"><Notice tone="danger" title="Report could not be generated">{error.message}</Notice></div>}
+        {generated && <div className="report-feedback" role="status"><Notice tone="success">
+          Report #{generated.id} is ready. {generated.download_url && <a className="link" href={reportDownloadUrl(generated.download_url)}>Download {generated.report_type.toUpperCase()}</a>}
+        </Notice></div>}
+      </form>
+    </SectionCard>}
 
-      {admin && (<div className="grid gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-        <SectionCard title="Generate a report" >
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="report-from" className="field-label">
-                  From
-                </label>
-                <input
-                  id="report-from"
-                  type="datetime-local"
-                  className="field"
-                  value={range.from}
-                  onChange={(event) => setRange((current) => ({ ...current, from: event.target.value }))}
-                  disabled={generating}
-                />
-              </div>
-              <div>
-                <label htmlFor="report-to" className="field-label">
-                  To
-                </label>
-                <input
-                  id="report-to"
-                  type="datetime-local"
-                  className="field"
-                  value={range.to}
-                  onChange={(event) => setRange((current) => ({ ...current, to: event.target.value }))}
-                  disabled={generating}
-                />
-              </div>
+    <SectionCard title="Report history" description={history.data ? `${formatCount(history.data.total)} stored ${history.data.total === 1 ? "report" : "reports"}` : undefined}>
+      {history.loading && !history.data ? <LoadingState label="Loading report history…" /> : history.error && !history.data ?
+        <ErrorState title="Report history unavailable" error={history.error} onRetry={history.refetch} /> :
+        !history.data?.items.length ? <EmptyState title="No reports generated yet" description="Generated PDF reports and CSV exports appear here." /> :
+          <ul className="report-history">{history.data.items.map(report => <li key={report.id}>
+            <span className="report-file-icon" aria-hidden="true"><Icon name="reports" />{report.report_type.toUpperCase()}</span>
+            <div className="report-file">
+              <strong>Report #{report.id}</strong><time dateTime={report.generated_at}>{formatDateTime(report.generated_at)}</time>
+              <details><summary>File details</summary>
+                <p>{formatRange(report.range_from, report.range_to)}</p>{report.file_name && <code>{report.file_name}</code>}
+              </details>
+              {report.error_message && <p role="alert">{report.error_message}</p>}
             </div>
-
-            <div>
-              <span className="field-label">Format</span>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  className={format === "pdf" ? "btn-primary" : "btn-secondary"}
-                  onClick={() => setFormat("pdf")}
-                  disabled={generating}
-                >
-                  PDF report
-                </button>
-                <button
-                  type="button"
-                  className={format === "csv" ? "btn-primary" : "btn-secondary"}
-                  onClick={() => setFormat("csv")}
-                  disabled={generating}
-                >
-                  CSV export
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="field-label mb-0">Device scope</span>
-                <div className="flex gap-2 text-xs">
-                  <button
-                    type="button"
-                    className="text-slate-600 hover:text-slate-900"
-                    onClick={() => setSelectedIds((devicesState.data?.items ?? []).map((device) => device.id))}
-                    disabled={generating || (devicesState.data?.items.length ?? 0) === 0}
-                  >
-                    Select all
-                  </button>
-                  <span className="text-slate-700">·</span>
-                  <button
-                    type="button"
-                    className="text-slate-600 hover:text-slate-900"
-                    onClick={() => setSelectedIds([])}
-                    disabled={generating || selectedIds.length === 0}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-              <p className="mb-2 mt-1 text-[11px] text-slate-500">
-                No selection means all stored devices. {formatCount(selectedIds.length)} selected.
-              </p>
-              <div className="max-h-52 space-y-1 overflow-y-auto rounded-lg border border-slate-200 bg-slate-50/40 p-2">
-                {devicesState.loading ? (
-                  <div className="p-2 text-xs text-slate-500">Loading devices…</div>
-                ) : devicesState.error ? (
-                  <div className="p-2 text-xs text-rose-800">{devicesState.error.message}</div>
-                ) : (devicesState.data?.items.length ?? 0) === 0 ? (
-                  <div className="p-2 text-xs text-slate-500">
-                    No devices recorded. The report will still describe the empty inventory and network context.
-                  </div>
-                ) : (
-                  devicesState.data?.items.map((device) => (
-                    <label
-                      key={device.id}
-                      className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-100"
-                    >
-                      <input
-                        type="checkbox"
-                        className="h-4 w-4 rounded border-slate-200 bg-ink-900 accent-blue-500"
-                        checked={selectedIds.includes(device.id)}
-                        onChange={() => toggleDevice(device.id)}
-                        disabled={generating}
-                      />
-                      <span className="font-mono text-xs text-slate-800">{device.ip_address}</span>
-                      <span className="truncate text-xs text-slate-500">{displayText(device.hostname)}</span>
-                    </label>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {generateError ? (
-              <Notice tone="danger" title="Report could not be generated">
-                {generateError.message}
-              </Notice>
-            ) : null}
-            {feedback ? <Notice tone="success">{feedback}</Notice> : null}
-
-            <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className="btn-primary" onClick={generate} disabled={generating}>
-                {generating ? <InlineSpinner label="Generating report…" /> : `Generate ${format.toUpperCase()}`}
-              </button>
-              <span className="text-xs text-slate-500">
-                Generation runs synchronously and may take a moment with large histories.
-              </span>
-            </div>
-          </div>
-        </SectionCard>
-
-        <SectionCard
-          collapsed title="Report contents"
-
-        >
-          <ol className="list-inside list-decimal space-y-1.5 text-sm text-slate-600">
-            <li>Report title, ID and generation time</li>
-            <li>Selected time range and device scope</li>
-            <li>Local network configuration</li>
-            <li>Discovered device inventory</li>
-            <li>Connectivity tests and performance metrics</li>
-            <li>Security assessment observations</li>
-            <li>Rule-based diagnostic recommendations</li>
-            <li>Limitations and methodology</li>
-          </ol>
-          <div className="mt-4 space-y-2 rounded-lg border border-slate-200 bg-slate-100 p-3 text-xs leading-relaxed text-slate-500">
-            <p>
-              PDF files use ReportLab tables with a readable report layout. CSV files include device, ping test,
-              security finding and recommendation rows with a UTF-8 BOM.
-            </p>
-            <p>
-              Reports never claim physical topology certainty, never label an open port as a vulnerability, and
-              never replace unavailable values with zero.
-            </p>
-          </div>
-        </SectionCard>
-      </div>)}
-
-      <SectionCard
-        title="Report history"
-        description={`${formatCount(reportsState.data?.total ?? null)} stored report${(reportsState.data?.total ?? 0) === 1 ? "" : "s"}`}
-      >
-        {reportsState.loading && !reportsState.data ? (
-          <LoadingState label="Loading report history…" />
-        ) : reportsState.error && !reportsState.data ? (
-          <ErrorState
-            title="Report history unavailable"
-            error={{ message: reportsState.error.message, code: reportsState.error.code }}
-            onRetry={reportsState.refetch}
-          />
-        ) : (reportsState.data?.items.length ?? 0) === 0 ? (
-          <EmptyState
-            title="No reports generated yet"
-                description={'PDF and CSV exports appear here.'}
-
-          />
-        ) : (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Report</th>
-                  <th>Format</th>
-                  <th>Status</th>
-                  <th>Generated</th>
-                  <th>Selected range</th>
-                  <th>File</th>
-                  <th className="text-right">Download</th>
-                </tr>
-              </thead>
-              <tbody>
-                {reportsState.data?.items.map((report) => (
-                  <tr key={report.id}>
-                    <td className="font-mono text-xs text-slate-800">#{report.id}</td>
-                    <td className="uppercase text-xs">{report.report_type}</td>
-                    <td>
-                      <StatusBadge value={report.status} />
-                      {report.error_message ? (
-                        <div className="mt-1 max-w-xs text-[11px] text-rose-800">{report.error_message}</div>
-                      ) : null}
-                    </td>
-                    <td className="whitespace-nowrap text-xs text-slate-600">
-                      {formatDateTime(report.generated_at)}
-                    </td>
-                    <td className="text-xs text-slate-600">{formatRange(report.range_from, report.range_to)}</td>
-                    <td className="max-w-[14rem] truncate font-mono text-[11px] text-slate-500">
-                      {displayText(report.file_name)}
-                    </td>
-                    <td className="text-right">
-                      {report.download_url ? (
-                        <a className="link whitespace-nowrap text-xs" href={reportDownloadUrl(report.download_url)}>
-                          Download
-                        </a>
-                      ) : (
-                        <span className="text-xs text-slate-500">Not available</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        {reportsState.error && reportsState.data ? (
-          <div className="mt-3">
-            <Notice tone="danger" title="History may be stale">
-              {reportsState.error.message}
-            </Notice>
-          </div>
-        ) : null}
-        <p className="mt-3 text-[11px] text-slate-500">
-          Need device-level context first? <Link to="/devices" className="link">Open the device inventory</Link>.
-        </p>
-      </SectionCard>
-    </div>
-  );
+            <StatusBadge value={report.status} />
+            {report.download_url && <a className="btn-secondary" href={reportDownloadUrl(report.download_url)} aria-label={`Download report #${report.id}`}>Download</a>}
+          </li>)}</ul>}
+      {history.error && history.data && <Notice tone="danger" title="History may be stale">{history.error.message}</Notice>}
+    </SectionCard>
+  </div>;
 }

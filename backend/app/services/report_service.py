@@ -176,13 +176,9 @@ def _collect_data(
         from_dt=window_from,
         to_dt=window_to,
     )
-    recommendations = diagnostics_service.build_recommendations(db)
-    if device_ids:
-        recommendations = [
-            item
-            for item in recommendations
-            if item["device_id"] is None or item["device_id"] in device_ids
-        ]
+    recommendations = diagnostics_service.build_recommendations(
+        db, device_ids=device_ids, window=(window_from, window_to)
+    )
 
     return {
         "network_info": network_info_service.get_network_info(),
@@ -234,7 +230,7 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
     for warning in info.get("warnings") or []:
         story.append(_paragraph(f"Warning: {warning}", styles["ReportSmall"]))
 
-    story.append(_paragraph("3. Discovered device inventory", styles["ReportSection"]))
+    story.append(_paragraph("3. Current device inventory", styles["ReportSection"]))
     if data["devices"]:
         rows = [["IP address", "Hostname", "MAC address", "Observation", "Last seen"]]
         for device in data["devices"]:
@@ -243,7 +239,7 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
                 [
                     device.ip_address,
                     device.hostname or "N/A",
-                    device.mac_address or "N/A",
+                    device.mac_address or "Not observed",
                     observation.get("latest_observation", "not_tested"),
                     device.last_seen,
                 ]
@@ -278,12 +274,22 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
         )
     else:
         metric_rows.append(["NetPulse indicative health score", "Insufficient data"])
-    story.append(_build_table(metric_rows, [75 * mm, 90 * mm], styles))
-    for note in summary.get("notes") or []:
-        story.append(_paragraph(f"Note: {note}", styles["ReportSmall"]))
+    if summary["sample_count"]:
+        measured_rows = [row for row in metric_rows if row[1] != "N/A"]
+        story.append(_build_table(measured_rows, [75 * mm, 90 * mm], styles))
+        if summary["avg_latency_ms"] is None:
+            story.append(_paragraph("No timed replies were recorded for latency or jitter.", styles["ReportSmall"]))
+        for note in summary.get("notes") or []:
+            story.append(_paragraph(note, styles["ReportSmall"]))
+    else:
+        story.append(_paragraph(
+            "No ping probes or monitoring observations were recorded in this period. "
+            "Run a ping test for latency and packet loss, or start monitoring for availability. "
+            "Include the measurement time in your next report.", styles["BodyText"]
+        ))
 
+    story.append(_paragraph("5. Recent ping tests", styles["ReportSection"]))
     if data["ping_tests"]:
-        story.append(_paragraph("5. Recent ping tests", styles["ReportSection"]))
         rows = [["Device", "Started", "Sent", "Received", "Loss", "Avg", "Min", "Max"]]
         for test in data["ping_tests"][:25]:
             device = data["device_lookup"].get(test.device_id)
@@ -303,6 +309,9 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
             _build_table(rows, [24 * mm, 31 * mm, 12 * mm, 16 * mm, 18 * mm, 21 * mm, 21 * mm, 22 * mm], styles)
         )
 
+    else:
+        story.append(_paragraph("No ping tests started in this period.", styles["BodyText"]))
+
     story.append(_paragraph("6. Security assessment observations", styles["ReportSection"]))
     findings = [
         (scan, finding)
@@ -318,9 +327,9 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
                     device.ip_address if device else scan.device_id,
                     finding.port,
                     finding.service_name or "unknown",
-                    finding.state,
+                    finding.state.replace("_", " "),
                     finding.severity,
-                    finding.recommendation or "N/A",
+                    finding.recommendation or "",
                 ]
             )
         story.append(_build_table(rows, [22 * mm, 11 * mm, 17 * mm, 24 * mm, 16 * mm, 75 * mm], styles))
@@ -362,8 +371,8 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
     story.append(Spacer(1, 4 * mm))
     story.append(
         _paragraph(
-            "Measurements are derived from persisted observations. Missing values are shown as N/A "
-            "rather than zero. Jitter is the mean absolute difference between consecutive successful "
+            "Performance metrics use recorded ping probes and monitoring observations. "
+            "Jitter is the mean absolute difference between consecutive successful "
             "latency samples. Availability is the proportion of successful monitoring observations.",
             styles["ReportSmall"],
         )
