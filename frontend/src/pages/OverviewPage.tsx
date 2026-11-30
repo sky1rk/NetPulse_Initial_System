@@ -12,7 +12,7 @@ export default function OverviewPage() {
   const network = useAsync(() => api.networkInfo(), []);
   const metrics = data ? [
     ["Devices", data.devices_total.toLocaleString()],
-    ["Responding", data.responding_hosts.toLocaleString()],
+    ["Active", data.responding_hosts.toLocaleString()],
     ["Average latency", formatLatency(data.avg_latency_ms)],
     ["Packet loss", formatLoss(data.packet_loss_percent)],
   ] : [];

@@ -70,7 +70,9 @@ def _latest_scan_links(db: Session, device_ids: list[int] | None = None) -> dict
     return links
 
 
-def latest_observations(db: Session, device_ids: list[int] | None = None) -> dict[int, dict]:
+def latest_observations(
+    db: Session, device_ids: list[int] | None = None, *, include_latest_readings: bool = False
+) -> dict[int, dict]:
     """Combine the most recent ping, monitoring and scan observation per device."""
     pings = _latest_ping_tests(db, device_ids)
     monitoring = _latest_monitoring_observations(db, device_ids)
@@ -128,12 +130,25 @@ def latest_observations(db: Session, device_ids: list[int] | None = None) -> dic
         if not entries:
             continue
         entries.sort(key=lambda entry: entry[0])
-        result[device_id] = entries[-1][1]
+        latest = entries[-1][1]
+        if include_latest_readings:
+            # Discovery records status. Latency comes from a ping or monitoring check,
+            # and packet loss comes from the latest multi-probe ping test.
+            test = pings.get(device_id)
+            latest_measurement = next(
+                (entry for _, entry in reversed(entries) if entry["source"] != "scan"), None
+            )
+            latest = {
+                **latest,
+                "latest_latency_ms": latest_measurement["latest_latency_ms"] if latest_measurement else None,
+                "latest_packet_loss_percent": test.packet_loss_percent if test else None,
+            }
+        result[device_id] = latest
     return result
 
 
 def observation_for_device(db: Session, device_id: int) -> dict:
-    return latest_observations(db, [device_id]).get(
+    return latest_observations(db, [device_id], include_latest_readings=True).get(
         device_id,
         {
             "latest_observation": "not_tested",
@@ -154,7 +169,7 @@ def list_devices(
 ) -> tuple[int, list[dict]]:
     """Return devices enriched with their latest observation."""
     devices = db.scalars(select(Device).order_by(Device.ip_address)).all()
-    observations = latest_observations(db, [device.id for device in devices])
+    observations = latest_observations(db, [device.id for device in devices], include_latest_readings=True)
 
     items: list[dict] = []
     for device in devices:

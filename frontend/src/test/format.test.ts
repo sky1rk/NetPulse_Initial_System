@@ -53,7 +53,7 @@ describe("timestamp parsing", () => {
 
 describe("presentation helpers", () => {
   it("maps observations to cautious labels", () => {
-    expect(badgeMeta("no_icmp_response").label).toBe("No ICMP response");
+    expect(badgeMeta("no_icmp_response").label).toBe("No ping reply");
     expect(badgeMeta("responding").tone).toBe("green");
     expect(badgeMeta("filtered_or_timeout").label).toBe("No response / timeout");
   });

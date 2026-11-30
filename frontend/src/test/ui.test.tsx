@@ -12,7 +12,7 @@ import {
 describe("shared UI components", () => {
   it("labels no-ICMP observations without claiming the device is offline", () => {
     render(<StatusBadge value="no_icmp_response" />);
-    expect(screen.getByText("No ICMP response")).toBeInTheDocument();
+    expect(screen.getByText("No ping reply")).toBeInTheDocument();
     expect(screen.queryByText(/offline/i)).not.toBeInTheDocument();
   });
 

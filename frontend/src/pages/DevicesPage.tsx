@@ -21,8 +21,8 @@ import { api } from "../services/api";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All observations" },
-  { value: "responding", label: "Responding" },
-  { value: "no_icmp_response", label: "No ICMP response" },
+  { value: "responding", label: "Active" },
+  { value: "no_icmp_response", label: "No ping reply" },
   { value: "not_tested", label: "Not tested" },
   { value: "error", label: "Probe error" },
 ];
@@ -232,8 +232,8 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
                   <tr>
                     <th>Device</th>
                     <th>Status</th>
-                    <th>Latency</th>
-                    <th>Loss</th>
+                    <th title="Latency from the latest ping or monitoring check">Latency</th>
+                    <th title="Packet loss from the latest ping test">Loss</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -250,10 +250,10 @@ export default function DevicesPage({ networkHome = false }: { networkHome?: boo
                       </td>
                       <td><StatusBadge value={device.latest_observation ?? "not_tested"} /></td>
                       <td className="device-reading">
-                        {device.latest_latency_ms == null ? <span className="missing-reading" aria-label="No latency reading" title="No latency reading">—</span> : formatLatency(device.latest_latency_ms)}
+                        {device.latest_latency_ms == null ? <span className="missing-reading" aria-label="No latency reading" title="No reply time recorded by the latest ping or monitoring check">—</span> : formatLatency(device.latest_latency_ms)}
                       </td>
                       <td className="device-reading">
-                        {device.latest_packet_loss_percent == null ? <span className="missing-reading" aria-label="No packet loss reading" title="No packet loss reading">—</span> : formatLoss(device.latest_packet_loss_percent)}
+                        {device.latest_packet_loss_percent == null ? <span className="missing-reading" aria-label="No packet loss reading" title="Run a ping test to measure packet loss">—</span> : formatLoss(device.latest_packet_loss_percent)}
                       </td>
                     </tr>
                   ))}

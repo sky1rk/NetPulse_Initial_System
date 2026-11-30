@@ -427,7 +427,7 @@ def build_topology(db: Session, network_info: dict | None = None) -> dict:
             node_type="device",
             ip_address=device.ip_address,
             mac_address=device.mac_address,
-            observation=observation.get("observation"),
+            observation=observation.get("latest_observation", "not_tested"),
             inferred=True,
         )
         nodes.append(node)

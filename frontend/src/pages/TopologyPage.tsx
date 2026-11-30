@@ -81,6 +81,10 @@ export default function TopologyPage() {
       ),
     [selectedNode?.id, topology.data],
   );
+  const nodesById = useMemo(
+    () => new Map(topology.data?.nodes.map((node) => [node.id, node])),
+    [topology.data],
+  );
 
   const deviceIdFromNode = selectedNode?.node_type === "device"
     ? Number(selectedNode.id.replace("device-", ""))
@@ -90,7 +94,7 @@ export default function TopologyPage() {
     <div className="space-y-6">
       <PageHeader
         title="Topology"
-        description="Dashed lines represent inferred links."
+        description="Lit links indicate a device’s latest recorded reply."
         actions={
           <button type="button" className="btn-secondary" onClick={topology.refetch} disabled={topology.loading}>
             {topology.loading ? "Refreshing…" : "Refresh topology"}
@@ -143,35 +147,29 @@ export default function TopologyPage() {
                 description={`${formatCount(topology.data.nodes.length)} nodes · ${formatCount(topology.data.edges.length)} logical edges. Select a node for details.`}
                 contentClassName="p-0 sm:p-0"
               >
-                <div className="overflow-x-auto">
+                <div className="topology-canvas overflow-x-auto">
                   <svg
                     viewBox={`0 0 ${WIDTH} ${layout.height}`}
                     className="h-auto w-full min-w-[680px]"
-                    role="img"
+                    role="group"
                     aria-label="Logical network topology"
                   >
-                    <defs>
-                      <marker id="topology-arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-                        <path d="M0,0 L8,4 L0,8 z" fill="rgba(148,163,184,0.5)" />
-                      </marker>
-                    </defs>
-
                     {topology.data.edges.map((edge, index) => {
                       const source = layout.positions.get(edge.source);
                       const target = layout.positions.get(edge.target);
                       if (!source || !target) return null;
+                      const targetNode = nodesById.get(edge.target);
+                      const sourceNode = nodesById.get(edge.source);
+                      const device = targetNode?.node_type === "device" ? targetNode : sourceNode;
+                      const responding = device?.node_type === "device" && device.observation === "responding";
+                      const coordinates = { x1: source.x, y1: source.y + 26, x2: target.x, y2: target.y - 26 };
                       return (
-                        <line
-                          key={`${edge.source}-${edge.target}-${index}`}
-                          x1={source.x}
-                          y1={source.y + 26}
-                          x2={target.x}
-                          y2={target.y - 26}
-                          stroke={edge.inferred ? "rgba(148,163,184,0.35)" : "rgba(45,212,191,0.55)"}
-                          strokeWidth={edge.inferred ? 1.25 : 1.75}
-                          strokeDasharray={edge.inferred ? "5 5" : undefined}
-                          markerEnd="url(#topology-arrow)"
-                        />
+                        <g key={`${edge.source}-${edge.target}-${index}`} className="topology-link"
+                          data-responding={responding} aria-hidden="true">
+                          {responding && <line {...coordinates} className="topology-link-glow" />}
+                          <line {...coordinates} className="topology-link-base" strokeDasharray={edge.inferred ? "5 5" : undefined} />
+                          {responding && <line {...coordinates} className="topology-link-pulse" />}
+                        </g>
                       );
                     })}
 
@@ -184,10 +182,11 @@ export default function TopologyPage() {
                         <g
                           key={node.id}
                           transform={`translate(${position.x}, ${position.y})`}
-                          className="cursor-pointer outline-none"
+                          className="topology-node cursor-pointer"
                           role="button"
                           tabIndex={0}
                           aria-label={`${node.label}, ${node.node_type}`}
+                          aria-pressed={isSelected}
                           onClick={() => setSelectedId(node.id)}
                           onKeyDown={(event) => {
                             if (event.key === "Enter" || event.key === " ") {
@@ -237,18 +236,21 @@ export default function TopologyPage() {
                     <span className="h-2.5 w-2.5 rounded-full bg-pulse-teal" /> Default gateway
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-pulse-green" /> Responding device
+                    <span className="h-2.5 w-2.5 rounded-full bg-pulse-green" /> Active device
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-pulse-amber" /> No ICMP response
+                    <span className="h-2.5 w-2.5 rounded-full bg-pulse-amber" /> No ping reply
                   </span>
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full bg-slate-500" /> Not tested
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-px w-5 border-t border-dashed border-slate-400" /> Inferred grouping
+                    <span className="h-px w-5 border-t border-dashed border-slate-400" /> Device grouping
                   </span>
                 </div>
+                <p className="px-4 pb-3 text-xs text-slate-500">
+                  Dashed lines group discovered devices. Solid lines show the host’s default route.
+                </p>
               </SectionCard>
 
               <SectionCard title="Selected node" >
@@ -259,11 +261,6 @@ export default function TopologyPage() {
                         <h3 className="text-base font-semibold text-slate-900">{selectedNode.label}</h3>
                         <StatusBadge value={selectedNode.node_type} />
                       </div>
-                      {selectedNode.inferred ? (
-                        <p className="mt-1 text-xs text-amber-800">
-                          Inferred grouping, not a verified physical connection.
-                        </p>
-                      ) : null}
                     </div>
 
                     <DataList
@@ -280,7 +277,6 @@ export default function TopologyPage() {
                             "N/A"
                           ),
                         },
-                        { label: "Conceptual node", value: selectedNode.inferred ? "Yes" : "No" },
                       ]}
                     />
 
@@ -292,21 +288,20 @@ export default function TopologyPage() {
 
                     <div className="border-t border-slate-200 pt-3">
                       <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                        Connected logical edges
+                        Map relationships
                       </h4>
                       {connectedEdges.length === 0 ? (
-                        <p className="mt-1.5 text-xs text-slate-500">No edges reference this node.</p>
+                        <p className="mt-1.5 text-xs text-slate-500">No relationships to display.</p>
                       ) : (
                         <ul className="mt-2 space-y-1.5">
                           {connectedEdges.map((edge, index) => {
                             const otherId = edge.source === selectedNode.id ? edge.target : edge.source;
-                            const other = topology.data?.nodes.find((node) => node.id === otherId);
+                            const other = nodesById.get(otherId);
                             return (
                               <li key={`${edge.source}-${edge.target}-${index}`} className="text-xs text-slate-600">
                                 <span className="text-slate-500">{edge.source === selectedNode.id ? "→" : "←"}</span>{" "}
                                 {other?.label ?? otherId}
-                                {edge.label ? <span className="text-slate-500"> · {edge.label}</span> : null}
-                                {edge.inferred ? <span className="text-amber-800"> · inferred</span> : null}
+                                <span className="text-slate-500"> · {edge.inferred ? "Device grouping" : edge.label || "Default route"}</span>
                               </li>
                             );
                           })}

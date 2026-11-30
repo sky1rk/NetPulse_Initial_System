@@ -64,8 +64,8 @@ export interface BadgeMeta {
 }
 
 const OBSERVATIONS: Record<string, BadgeMeta> = {
-  responding: { label: "Responding", tone: "green" },
-  no_icmp_response: { label: "No ICMP response", tone: "amber" },
+  responding: { label: "Active", tone: "green" },
+  no_icmp_response: { label: "No ping reply", tone: "amber" },
   not_tested: { label: "Not tested", tone: "slate" },
   error: { label: "Error", tone: "rose" },
 };

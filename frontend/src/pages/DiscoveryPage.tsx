@@ -52,6 +52,8 @@ export default function DiscoveryPage() {
             <span />
             <span />
             <span />
+            <div className="discovery-ripple" />
+            <div className="discovery-ripple discovery-ripple-delayed" />
             <div className="discovery-sweep" />
             <Icon name="discovery" className="h-9 w-9" />
           </div>

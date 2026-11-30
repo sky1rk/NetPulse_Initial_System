@@ -433,12 +433,33 @@ body { background: var(--page); color: var(--ink); }
   position:absolute; inset:0; border-radius:50%; opacity:0; pointer-events:none;
   background:conic-gradient(from 0deg,transparent 0 285deg,#83eddf56 354deg,#a1fff3 359deg,transparent 360deg);
 }
+.discovery-ripple {
+  position:absolute; inset:17%; border:2px solid #9af6e6;
+  border-radius:50%; opacity:0; pointer-events:none;
+  box-shadow:0 0 12px #9af6e655;
+}
 [data-scanning="true"] .discovery-sweep { opacity:.8; }
 .discovery-scan-state { color:#bdf3ed; font-size:.875rem; }
 .discovery-scan-state:empty { margin:0; }
 .inventory-search { position:relative; }
 .inventory-search > svg { position:absolute; inset-inline-start:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
 .inventory-search > .field { padding-inline-start:36px; }
+.topology-canvas {
+  --topology-signal:#087966;
+  background-color:var(--surface);
+  background-image:radial-gradient(var(--line) 1px,transparent 1px);
+  background-size:18px 18px;
+}
+:root[data-theme="dark"] .topology-canvas { --topology-signal:#5ff1ca; }
+.topology-link-base { stroke:var(--muted); stroke-width:1.4; opacity:.48; }
+.topology-link[data-responding="true"] .topology-link-base { stroke:var(--topology-signal); stroke-width:2; opacity:.9; }
+.topology-link-glow { stroke:var(--topology-signal); stroke-width:8; opacity:.14; }
+.topology-link-pulse { display:none; stroke:var(--topology-signal); stroke-width:3; stroke-linecap:round; stroke-dasharray:5 35; }
+.topology-node:focus-visible circle:first-of-type { stroke:var(--accent); stroke-width:3; }
+@media (prefers-reduced-motion:no-preference) {
+  .topology-link-pulse { display:inline; animation:topology-signal-travel 2s linear infinite; }
+}
+@keyframes topology-signal-travel { to { stroke-dashoffset:-40; } }
 .page-back {
   display:inline-flex; align-items:center; gap:7px; min-height:40px;
   padding:0 10px; border-radius:8px; color:var(--accent); font-size:.875rem; font-weight:600;
@@ -446,9 +467,15 @@ body { background: var(--page); color: var(--ink); }
 .page-back:hover { background:var(--accent-fill); }
 @media(prefers-reduced-motion:no-preference) {
   [data-scanning="true"] .discovery-sweep { animation:radar-sweep 2.25s linear infinite; }
+  [data-scanning="true"] .discovery-ripple { animation:radar-ripple 2.25s ease-out infinite; }
+  [data-scanning="true"] .discovery-ripple-delayed { animation-delay:1.125s; }
   .device-pulse, .discovery-console, .feature-signal { animation:surface-enter 220ms ease-out both; }
 }
 @keyframes radar-sweep { to { transform:rotate(1turn); } }
+@keyframes radar-ripple {
+  from { opacity:.65; transform:scale(.35); }
+  to { opacity:0; transform:scale(1.5); }
+}
 @keyframes surface-enter {
   from { opacity:0; transform:translateY(5px); }
   to { opacity:1; transform:translateY(0); }
