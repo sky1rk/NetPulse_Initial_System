@@ -282,9 +282,12 @@ def build_recommendations(db: Session, device_id: int | None = None) -> list[dic
         items.extend(_device_recommendations(db, device))
 
     if not items:
-        has_data = db.scalar(select(func.count(PingTest.id))) or db.scalar(
-            select(func.count(MonitoringObservation.id))
-        )
+        ping_count = select(func.count(PingTest.id))
+        monitoring_count = select(func.count(MonitoringObservation.id))
+        if device_id is not None:
+            ping_count = ping_count.where(PingTest.device_id == device_id)
+            monitoring_count = monitoring_count.where(MonitoringObservation.device_id == device_id)
+        has_data = bool(db.scalar(ping_count) or db.scalar(monitoring_count))
         items.append(
             _recommendation(
                 "DIAG-NO-DATA",
@@ -296,12 +299,13 @@ def build_recommendations(db: Session, device_id: int | None = None) -> list[dic
                     else "No ping tests or monitoring observations have been recorded."
                 ),
                 (
-                    "Run a discovery scan, ping a device and start monitoring. Recommendations "
-                    "appear only when recorded observations match a documented rule."
+                    "Review performance trends over time."
+                    if has_data
+                    else "Run a ping test or start monitoring to collect measurements."
                 ),
                 utcnow(),
                 None,
-                {"devices_evaluated": len(devices)},
+                {"devices_evaluated": len(devices), "has_measurements": has_data},
             )
         )
 

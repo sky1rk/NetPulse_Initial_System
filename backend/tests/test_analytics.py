@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 
 from app.database.base import utcnow
-from app.models import MonitoringObservation, MonitoringSession, PingProbe, PingTest
+from app.models import Device, MonitoringObservation, MonitoringSession, PingProbe, PingTest
 from app.services import analytics_service
 
 
@@ -66,6 +66,15 @@ def _monitoring(db_session, device, outcomes: list[bool]):
 
 def test_summary_ping_statistics(db_session, device):
     _ping_test(db_session, device, [10.0, 20.0, 30.0, 40.0, None])
+    second = Device(ip_address="192.168.1.11")
+    excluded = Device(ip_address="192.168.1.12")
+    db_session.add_all([second, excluded])
+    db_session.flush()
+    _ping_test(db_session, second, [50.0])
+    _ping_test(db_session, excluded, [800.0])
+    scoped = analytics_service.get_summary(db_session, device_ids=[device.id, second.id])
+    assert scoped["sample_count"] == 6
+    assert scoped["max_latency_ms"] == 50.0
     summary = analytics_service.get_summary(db_session, device_id=device.id)
     assert summary["sample_count"] == 5
     assert summary["successful_samples"] == 4

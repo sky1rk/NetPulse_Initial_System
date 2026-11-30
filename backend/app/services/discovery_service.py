@@ -93,7 +93,8 @@ def validate_scan_range(
             status_code=403,
         )
 
-    host_count = len(usable_hosts(network))
+    # Count first so oversized CIDRs are rejected before allocating host objects.
+    host_count = network.num_addresses if network.prefixlen >= 31 else network.num_addresses - 2
     if host_count > max_hosts:
         raise NetPulseError(
             "SCAN_RANGE_TOO_LARGE",

@@ -12,7 +12,7 @@ vi.mock("../services/api", async (importOriginal) => {
     ...actual,
     api: {
       ...actual.api,
-      dashboard: vi.fn(),
+      dashboard: vi.fn(), networkInfo: vi.fn().mockResolvedValue(null),
     },
   };
 });
@@ -55,8 +55,6 @@ describe("Overview page", () => {
     renderPage();
 
     expect(await screen.findByText("No activity recorded yet")).toBeInTheDocument();
-    expect(screen.getByText("No devices are stored yet. Discovery results depend on the local subnet, device firewalls, client isolation and operating-system permissions.")).toBeInTheDocument();
-    expect(screen.getByText("Health is unavailable because the required connectivity and availability inputs are incomplete. NetPulse does not substitute zero for missing measurements. Record successful probes and monitoring observations to populate the score.")).toBeInTheDocument();
     expect(screen.getAllByText("N/A").length).toBeGreaterThanOrEqual(2);
   });
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -15,6 +15,7 @@ from app import __version__
 from app.api import websocket as websocket_routes
 from app.api.routes import (
     analytics,
+    auth,
     dashboard,
     devices,
     diagnostics,
@@ -60,7 +61,7 @@ app.add_middleware(
     allow_origins=settings.cors_origin_list,
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
-    allow_headers=["Content-Type"],
+    allow_headers=["Content-Type", "Authorization"],
 )
 
 
@@ -125,15 +126,11 @@ async def unhandled_error_handler(request: Request, exc: Exception) -> JSONRespo
 
 
 api_prefix = settings.api_prefix
-app.include_router(health.router, prefix=api_prefix)
-app.include_router(dashboard.router, prefix=api_prefix)
-app.include_router(network.router, prefix=api_prefix)
-app.include_router(devices.router, prefix=api_prefix)
-app.include_router(monitoring.router, prefix=api_prefix)
-app.include_router(analytics.router, prefix=api_prefix)
-app.include_router(security.router, prefix=api_prefix)
-app.include_router(diagnostics.router, prefix=api_prefix)
-app.include_router(reports.router, prefix=api_prefix)
+app.include_router(auth.router, prefix=api_prefix)
+operations = APIRouter(prefix=api_prefix, dependencies=[Depends(auth.enforce_access)])
+for module in (health, dashboard, network, devices, monitoring, analytics, security, diagnostics, reports):
+    operations.include_router(module.router)
+app.include_router(operations)
 app.include_router(websocket_routes.router)
 
 

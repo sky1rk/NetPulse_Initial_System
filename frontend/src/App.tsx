@@ -7,6 +7,7 @@ import DevicesPage from "./pages/DevicesPage";
 import DiagnosticsPage from "./pages/DiagnosticsPage";
 import DiscoveryPage from "./pages/DiscoveryPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import NetworkPage from "./pages/NetworkPage";
 import OverviewPage from "./pages/OverviewPage";
 import ReportsPage from "./pages/ReportsPage";
 import SecurityPage from "./pages/SecurityPage";
@@ -17,7 +18,8 @@ export default function App() {
   return (
     <Routes>
       <Route element={<AppShell />}>
-        <Route index element={<OverviewPage />} />
+        <Route index element={<NetworkPage />} />
+        <Route path="overview" element={<OverviewPage />} />
         <Route path="discovery" element={<DiscoveryPage />} />
         <Route path="devices" element={<DevicesPage />} />
         <Route path="devices/:deviceId" element={<DeviceDetailPage />} />

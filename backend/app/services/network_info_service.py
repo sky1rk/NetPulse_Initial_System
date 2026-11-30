@@ -201,11 +201,6 @@ def get_network_info() -> dict:
 
     candidates.sort(key=sort_key)
     primary = candidates[0]
-    if len(candidates) > 1:
-        warnings.append(
-            f"{len(candidates)} active IPv4 interfaces were detected; "
-            f"'{primary.interface_name}' was selected as the primary interface."
-        )
     if gateway is None and primary.network_cidr:
         warnings.append(
             "Gateway is unavailable, so gateway-related topology and checks are omitted."

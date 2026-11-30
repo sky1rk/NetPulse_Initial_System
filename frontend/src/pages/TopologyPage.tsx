@@ -89,19 +89,14 @@ export default function TopologyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Logical topology"
-        description="A conceptual view of the monitoring host, default gateway and discovered devices. Relationships are grouped, not physically verified."
+        title="Topology"
+        description="Dashed lines represent inferred links."
         actions={
           <button type="button" className="btn-secondary" onClick={topology.refetch} disabled={topology.loading}>
             {topology.loading ? "Refreshing…" : "Refresh topology"}
           </button>
         }
       />
-
-      <Notice tone="info" title="Logical view, not a physical map">
-        Logical view based on available network information; physical links are not verified. Dashed edges are
-        inferred groupings or observations on the local subnet, not switch-level connections.
-      </Notice>
 
       {topology.loading && !topology.data ? <LoadingState label="Building logical topology…" /> : null}
 
@@ -203,14 +198,14 @@ export default function TopologyPage() {
                         >
                           <title>{`${node.label}${node.ip_address ? ` · ${node.ip_address}` : ""}`}</title>
                           {isSelected ? (
-                            <circle r={31} fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.5} />
+                            <circle r={31} fill="none" stroke="rgba(29,78,216,0.65)" strokeWidth={1.5} />
                           ) : null}
                           <circle r={23} fill={color} fillOpacity={0.2} stroke={color} strokeWidth={2} />
                           <circle r={6} fill={color} />
                           <text
                             y={40}
                             textAnchor="middle"
-                            fill="#e2e8f0"
+                            fill="var(--ink)"
                             fontSize={11}
                             fontWeight={600}
                             fontFamily="inherit"
@@ -221,7 +216,7 @@ export default function TopologyPage() {
                             <text
                               y={54}
                               textAnchor="middle"
-                              fill="#64748b"
+                              fill="var(--muted)"
                               fontSize={10}
                               fontFamily="ui-monospace, monospace"
                             >
@@ -234,7 +229,7 @@ export default function TopologyPage() {
                   </svg>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/[0.07] px-4 py-3 text-[11px] text-slate-500">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-slate-200 px-4 py-3 text-[11px] text-slate-500">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2.5 w-2.5 rounded-full bg-pulse" /> Local host
                   </span>
@@ -256,16 +251,16 @@ export default function TopologyPage() {
                 </div>
               </SectionCard>
 
-              <SectionCard title="Selected node" description="Details come from detected network information and stored device records.">
+              <SectionCard title="Selected node" >
                 {selectedNode ? (
                   <div className="space-y-4">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-base font-semibold text-white">{selectedNode.label}</h3>
+                        <h3 className="text-base font-semibold text-slate-900">{selectedNode.label}</h3>
                         <StatusBadge value={selectedNode.node_type} />
                       </div>
                       {selectedNode.inferred ? (
-                        <p className="mt-1 text-xs text-amber-200/80">
+                        <p className="mt-1 text-xs text-amber-800">
                           Inferred grouping, not a verified physical connection.
                         </p>
                       ) : null}
@@ -295,8 +290,8 @@ export default function TopologyPage() {
                       </Link>
                     ) : null}
 
-                    <div className="border-t border-white/[0.07] pt-3">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <div className="border-t border-slate-200 pt-3">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-600">
                         Connected logical edges
                       </h4>
                       {connectedEdges.length === 0 ? (
@@ -307,11 +302,11 @@ export default function TopologyPage() {
                             const otherId = edge.source === selectedNode.id ? edge.target : edge.source;
                             const other = topology.data?.nodes.find((node) => node.id === otherId);
                             return (
-                              <li key={`${edge.source}-${edge.target}-${index}`} className="text-xs text-slate-400">
+                              <li key={`${edge.source}-${edge.target}-${index}`} className="text-xs text-slate-600">
                                 <span className="text-slate-500">{edge.source === selectedNode.id ? "→" : "←"}</span>{" "}
                                 {other?.label ?? otherId}
-                                {edge.label ? <span className="text-slate-600"> · {edge.label}</span> : null}
-                                {edge.inferred ? <span className="text-amber-200/60"> · inferred</span> : null}
+                                {edge.label ? <span className="text-slate-500"> · {edge.label}</span> : null}
+                                {edge.inferred ? <span className="text-amber-800"> · inferred</span> : null}
                               </li>
                             );
                           })}
@@ -325,21 +320,6 @@ export default function TopologyPage() {
               </SectionCard>
             </div>
           )}
-
-          <SectionCard title="About this view" description="How NetPulse constructs the logical topology.">
-            <div className="space-y-2 text-sm leading-relaxed text-slate-400">
-              <p>{topology.data.note}</p>
-              <p>
-                The monitoring host and default gateway come from local network detection. Device nodes come from
-                stored discovery results. Edges only indicate a known or explicitly inferred relationship, not the
-                physical cabling or switch topology.
-              </p>
-              <p className="text-xs text-slate-500">
-                Missing gateways and missing device fields are shown as unavailable. NetPulse does not invent links
-                or MAC addresses to make the diagram look complete.
-              </p>
-            </div>
-          </SectionCard>
         </>
       ) : null}
     </div>

@@ -1,3 +1,4 @@
+import { useAdmin } from "../components/Access";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
@@ -20,6 +21,7 @@ const DISCLAIMER =
   "An open port is an observation, not proof of a vulnerability. This is a limited TCP service exposure check, not a full vulnerability assessment.";
 
 export default function SecurityPage() {
+  const admin = useAdmin();
   const [searchParams] = useSearchParams();
   const devicesState = useAsync(() => api.devices({ limit: 500 }), []);
   const profilesState = useAsync(() => api.securityProfiles(), []);
@@ -96,8 +98,8 @@ export default function SecurityPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Security assessment"
-        description="A limited TCP connection check against a small allowlist of common service ports on devices you are authorized to assess."
+        title="Security"
+
         actions={
           <button type="button" className="btn-secondary" onClick={findingsState.refetch} disabled={findingsState.loading}>
             {findingsState.loading ? "Refreshing…" : "Refresh findings"}
@@ -105,16 +107,12 @@ export default function SecurityPage() {
         }
       />
 
-      <Notice tone="warning" title="Authorization and scope">
-        Only assess devices that you own or have explicit permission to test. Ports are restricted to the
-        backend allowlist, timeouts are short and concurrency is bounded. Exploitation, credential guessing,
-        stealth and evasion are not implemented.
-      </Notice>
+      {admin && <p className="text-sm text-slate-600">Check only devices you own or have permission to test.</p>}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      {admin && (<div >
         <SectionCard
-          title="Assessment target"
-          description="Choose one stored device and a predefined port profile."
+          title="Service check"
+
         >
           {devicesState.loading && !devicesState.data ? (
             <LoadingState label="Loading devices…" />
@@ -171,18 +169,18 @@ export default function SecurityPage() {
                   ))}
                 </select>
                 {profilesState.error ? (
-                  <p className="mt-1.5 text-xs text-rose-300">
+                  <p className="mt-1.5 text-xs text-rose-800">
                     Port profiles unavailable: {profilesState.error.message}
                   </p>
                 ) : null}
               </div>
 
               {selectedProfile ? (
-                <div className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
-                  <p className="text-sm text-slate-300">{selectedProfile.description}</p>
+                <div className="rounded-lg border border-slate-200 bg-slate-100 p-3">
+                  <p className="text-sm text-slate-700">{selectedProfile.description}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {selectedProfile.ports.map((port) => (
-                      <span key={port.port} className="chip border-white/10 bg-white/[0.04] text-slate-300">
+                      <span key={port.port} className="chip border-slate-200 bg-slate-100 text-slate-700">
                         {port.port} · {port.service_name}
                       </span>
                     ))}
@@ -195,16 +193,16 @@ export default function SecurityPage() {
               ) : null}
 
               {selectedDevice ? (
-                <div className="rounded-lg border border-white/[0.07] bg-ink-950/40 p-3 text-xs text-slate-400">
-                  Target: <span className="font-mono text-slate-200">{selectedDevice.ip_address}</span>
+                <div className="rounded-lg border border-slate-200 bg-slate-50/40 p-3 text-xs text-slate-600">
+                  Target: <span className="font-mono text-slate-800">{selectedDevice.ip_address}</span>
                   {selectedDevice.hostname ? ` · ${selectedDevice.hostname}` : ""}
                 </div>
               ) : null}
 
-              <label className="flex items-start gap-3 rounded-lg border border-white/10 bg-white/[0.025] p-3 text-sm text-slate-300">
+              <label className="flex items-start gap-3 rounded-lg border border-slate-200 bg-slate-100 p-3 text-sm text-slate-700">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-4 w-4 rounded border-white/20 bg-ink-900 accent-blue-500"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-200 bg-ink-900 accent-blue-500"
                   checked={confirmed}
                   onChange={(event) => setConfirmed(event.target.checked)}
                   disabled={scanning || deviceId === ""}
@@ -238,31 +236,31 @@ export default function SecurityPage() {
           )}
         </SectionCard>
 
-        <SectionCard title="Why this is limited" description="Scope boundaries you should communicate in the report or demonstration.">
-          <ul className="space-y-3 text-sm leading-relaxed text-slate-400">
+        <SectionCard collapsed title="About service checks">
+          <ul className="space-y-3 text-sm leading-relaxed text-slate-600">
             <li>
-              <span className="font-medium text-slate-200">TCP observations only.</span> The check records whether
+              <span className="font-medium text-slate-800">TCP observations only.</span> The check records whether
               a connection succeeds, is refused, times out, or raises an execution error.
             </li>
             <li>
-              <span className="font-medium text-slate-200">No vulnerability claim.</span> An open port means a
+              <span className="font-medium text-slate-800">No vulnerability claim.</span> An open port means a
               service accepted a TCP connection. It does not establish a vulnerability, version, or exploit path.
             </li>
             <li>
-              <span className="font-medium text-slate-200">No secure-device claim.</span> No open ports in the
+              <span className="font-medium text-slate-800">No secure-device claim.</span> No open ports in the
               selected profile only means none were observed among those ports.
             </li>
             <li>
-              <span className="font-medium text-slate-200">Allowlist enforced.</span> Only ports configured by the
+              <span className="font-medium text-slate-800">Allowlist enforced.</span> Only ports configured by the
               backend can be tested. Client input cannot expand the list.
             </li>
             <li>
-              <span className="font-medium text-slate-200">Recommendations are rule-based.</span> They are derived
+              <span className="font-medium text-slate-800">Recommendations are rule-based.</span> They are derived
               from the observed port state and do not establish a root cause.
             </li>
           </ul>
         </SectionCard>
-      </div>
+      </div>)}
 
       {result ? (
         <SectionCard
@@ -296,7 +294,7 @@ export default function SecurityPage() {
             <div className="mt-4">
               <EmptyState
                 title="No findings were recorded"
-                description="The assessment completed without stored findings. This does not establish that the device is secure."
+                description="No responses were recorded for this check."
               />
             </div>
           ) : (
@@ -315,7 +313,7 @@ export default function SecurityPage() {
                 <tbody>
                   {result.findings.map((finding) => (
                     <tr key={`${finding.port}-${finding.protocol}`}>
-                      <td className="font-mono text-xs text-slate-100">{finding.port}</td>
+                      <td className="font-mono text-xs text-slate-900">{finding.port}</td>
                       <td className="uppercase text-xs">{finding.protocol}</td>
                       <td>
                         <StatusBadge value={finding.state} />
@@ -324,7 +322,7 @@ export default function SecurityPage() {
                       <td>
                         <StatusBadge value={finding.severity} />
                       </td>
-                      <td className="max-w-md text-xs leading-relaxed text-slate-400">
+                      <td className="max-w-md text-xs leading-relaxed text-slate-600">
                         {displayText(finding.recommendation)}
                       </td>
                     </tr>
@@ -338,7 +336,7 @@ export default function SecurityPage() {
 
       <SectionCard
         title="Recorded findings"
-        description="Stored observations from completed and previous assessments. Timeouts are not labelled as definitively filtered."
+
         actions={
           <div className="flex items-center gap-2">
             <label htmlFor="history-scope" className="text-xs text-slate-500">
@@ -371,7 +369,7 @@ export default function SecurityPage() {
         ) : (findingsState.data?.items.length ?? 0) === 0 ? (
           <EmptyState
             title="No stored findings"
-            description="Run an authorized assessment, or clear the scope filter, to see stored TCP observations."
+            description="Run a service check or clear the device filter."
             action={
               (devicesState.data?.items.length ?? 0) > 0 ? (
                 <button type="button" className="btn-secondary" onClick={() => setHistoryScope("")} disabled={historyScope === ""}>
@@ -402,7 +400,7 @@ export default function SecurityPage() {
                 {findingsState.data?.items.map((finding) => (
                   <tr key={finding.id}>
                     <td>
-                      <Link to={`/devices/${finding.device_id}`} className="font-mono text-xs text-pulse-soft hover:text-white">
+                      <Link to={`/devices/${finding.device_id}`} className="font-mono text-xs text-blue-700 hover:text-slate-900">
                         {finding.device_ip}
                       </Link>
                     </td>
@@ -414,7 +412,7 @@ export default function SecurityPage() {
                     <td>
                       <StatusBadge value={finding.severity} />
                     </td>
-                    <td className="whitespace-nowrap text-xs text-slate-400">{formatDateTime(finding.scanned_at)}</td>
+                    <td className="whitespace-nowrap text-xs text-slate-600">{formatDateTime(finding.scanned_at)}</td>
                     <td>
                       <StatusBadge value={finding.scan_status} />
                     </td>

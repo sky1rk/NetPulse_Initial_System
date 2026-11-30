@@ -26,6 +26,8 @@ def test_csv_report_contains_device_rows(db_session, device, reports_dir):
     text = path.read_text(encoding="utf-8-sig")
     assert "192.168.1.10" in text
     assert "record_type" in text
+    assert "performance_summary" in text
+    assert "max_latency_ms" in text
     assert "demo-device" in text
 
 

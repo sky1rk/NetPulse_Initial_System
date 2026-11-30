@@ -51,7 +51,7 @@ def resolve_window(
 
 
 def _collect_points(
-    db: Session, window_from: datetime, window_to: datetime, device_id: int | None = None
+    db: Session, window_from: datetime, window_to: datetime, device_ids: list[int] | None = None
 ) -> list[dict]:
     points: list[dict] = []
 
@@ -64,8 +64,8 @@ def _collect_points(
             PingProbe.tested_at <= window_to,
         )
     )
-    if device_id is not None:
-        probe_query = probe_query.where(PingTest.device_id == device_id)
+    if device_ids:
+        probe_query = probe_query.where(PingTest.device_id.in_(device_ids))
     for probe, probe_device_id in db.execute(probe_query).all():
         points.append(
             {
@@ -82,8 +82,8 @@ def _collect_points(
         MonitoringObservation.observed_at >= window_from,
         MonitoringObservation.observed_at <= window_to,
     )
-    if device_id is not None:
-        observation_query = observation_query.where(MonitoringObservation.device_id == device_id)
+    if device_ids:
+        observation_query = observation_query.where(MonitoringObservation.device_id.in_(device_ids))
     for observation in db.scalars(observation_query).all():
         points.append(
             {
@@ -168,11 +168,13 @@ def get_summary(
     device_id: int | None = None,
     from_dt: datetime | None = None,
     to_dt: datetime | None = None,
+    *,
+    device_ids: list[int] | None = None,
 ) -> dict:
     if device_id is not None:
         get_device_or_404(db, device_id)
     window_from, window_to = resolve_window(from_dt, to_dt)
-    points = _collect_points(db, window_from, window_to, device_id)
+    points = _collect_points(db, window_from, window_to, [device_id] if device_id is not None else device_ids)
     return summarize_points(points, window_from, window_to, device_id)
 
 
@@ -186,7 +188,7 @@ def get_history(
     if device_id is not None:
         get_device_or_404(db, device_id)
     window_from, window_to = resolve_window(from_dt, to_dt)
-    points = _collect_points(db, window_from, window_to, device_id)
+    points = _collect_points(db, window_from, window_to, [device_id] if device_id is not None else None)
     limited = points[-limit:] if limit > 0 else []
     notes: list[str] = []
     if not limited:

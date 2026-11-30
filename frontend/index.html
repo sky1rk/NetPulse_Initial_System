@@ -1,8 +1,14 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      let theme;
+      try { theme = localStorage.getItem("netpulse.theme"); } catch {}
+      document.documentElement.dataset.theme =
+        theme === "light" ? "light" : "dark";
+    </script>
     <meta
       name="description"
       content="NetPulse — local-first network monitoring, performance analytics and authorized service assessment."

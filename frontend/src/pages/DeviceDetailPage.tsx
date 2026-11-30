@@ -1,3 +1,5 @@
+import { useAdmin } from "../components/Access";
+import BackToDevices from "../components/BackToDevices";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -33,6 +35,7 @@ function socketPresentation(status: SocketStatus): { label: string; tone: "blue"
 }
 
 export default function DeviceDetailPage() {
+  const admin = useAdmin();
   const params = useParams<{ deviceId: string }>();
   const deviceId = Number(params.deviceId);
   const validId = Number.isInteger(deviceId) && deviceId > 0;
@@ -123,7 +126,8 @@ export default function DeviceDetailPage() {
   if (deviceState.loading && !deviceState.data) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Device details" description="Loading the stored device record and recent observations…" />
+        <BackToDevices />
+        <PageHeader title="Device details"  />
         <LoadingState label="Loading device details…" />
       </div>
     );
@@ -132,14 +136,10 @@ export default function DeviceDetailPage() {
   if (!deviceState.data) {
     return (
       <div className="space-y-6">
+        <BackToDevices />
         <PageHeader
           title="Device details"
           description="The device could not be loaded."
-          actions={
-            <Link to="/devices" className="btn-secondary">
-              Back to devices
-            </Link>
-          }
         />
         <ErrorState
           title="Device unavailable"
@@ -159,6 +159,7 @@ export default function DeviceDetailPage() {
 
   return (
     <div className="space-y-6">
+      <BackToDevices />
       <PageHeader
         title={device.hostname || device.ip_address}
         description={
@@ -169,9 +170,6 @@ export default function DeviceDetailPage() {
         }
         actions={
           <>
-            <Link to="/devices" className="btn-secondary">
-              Back to devices
-            </Link>
             <Link to={`/security?device=${device.id}`} className="btn-secondary">
               Security assessment
             </Link>
@@ -189,8 +187,8 @@ export default function DeviceDetailPage() {
       ) : null}
 
       <SectionCard
-        title="Device record"
-        description="Best-effort discovery fields. Unavailable values are shown as N/A, never zero."
+        collapsed title="Device record"
+
         actions={<StatusBadge value={device.latest_observation} />}
       >
         <DataList
@@ -209,9 +207,9 @@ export default function DeviceDetailPage() {
       </SectionCard>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-        <SectionCard
-          title="ICMP connectivity test"
-          description="A bounded batch of echo requests executed with the platform ping utility."
+        {admin && (<SectionCard
+          title="Ping test"
+
         >
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
@@ -317,13 +315,13 @@ export default function DeviceDetailPage() {
                       <tr key={probe.sequence_number}>
                         <td className="text-slate-500">{probe.sequence_number}</td>
                         <td>
-                          <span className={probe.success ? "chip border-emerald-400/25 bg-emerald-400/10 text-emerald-200" : "chip border-amber-400/25 bg-amber-400/10 text-amber-200"}>
+                          <span className={probe.success ? "chip border-emerald-400/25 bg-emerald-400/10 text-emerald-800" : "chip border-amber-400/25 bg-amber-400/10 text-amber-800"}>
                             {probe.success ? "Reply" : "No reply"}
                           </span>
                         </td>
                         <td>{formatLatency(probe.latency_ms)}</td>
-                        <td className="whitespace-nowrap text-xs text-slate-400">{formatDateTime(probe.tested_at)}</td>
-                        <td className="text-xs text-slate-400">{displayText(probe.error_message)}</td>
+                        <td className="whitespace-nowrap text-xs text-slate-600">{formatDateTime(probe.tested_at)}</td>
+                        <td className="text-xs text-slate-600">{displayText(probe.error_message)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -336,13 +334,13 @@ export default function DeviceDetailPage() {
             A failed ICMP probe does not prove that the device is powered off or absent. Firewalls and network
             policy commonly block echo requests. Failed probes are stored with a null latency, not zero.
           </p>
-        </SectionCard>
+        </SectionCard>)}
 
         <SectionCard
-          title="Periodic monitoring"
-          description="One bounded session per device, with timestamped ICMP observations."
+          title="Monitoring"
+
           actions={
-            <span className="chip border-white/10 bg-white/[0.04] text-slate-300">
+            <span className="chip border-slate-200 bg-slate-100 text-slate-700">
               <Dot tone={socketView.tone} pulse={socket.status === "live"} />
               {socketView.label}
             </span>
@@ -371,20 +369,20 @@ export default function DeviceDetailPage() {
                 ]}
               />
               <div className="flex flex-wrap items-center gap-3">
-                <button
+                {admin && (<button
                   type="button"
                   className="btn-danger"
                   onClick={() => stopMonitoring(currentSession.session_id)}
                   disabled={monitoringBusy}
                 >
                   {monitoringBusy ? <InlineSpinner label="Stopping…" /> : "Stop monitoring"}
-                </button>
+                </button>)}
                 <span className="text-xs text-slate-500">
                   Refreshing every 5 seconds while this session is running.
                 </span>
               </div>
             </div>
-          ) : (
+          ) : admin ? (
             <div className="space-y-3">
               <div>
                 <label htmlFor="monitor-interval" className="field-label">
@@ -414,7 +412,7 @@ export default function DeviceDetailPage() {
                 monitoring checks in the session, not guaranteed end-to-end service uptime.
               </p>
             </div>
-          )}
+          ) : <p className="text-sm text-slate-600">No active monitoring session for this device.</p>}
 
           {monitoringError ? (
             <div className="mt-3">
@@ -425,16 +423,16 @@ export default function DeviceDetailPage() {
           ) : null}
 
           {sessionsState.data && sessionsState.data.length > 0 ? (
-            <div className="mt-5 border-t border-white/[0.07] pt-4">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">Recent sessions</h3>
+            <div className="mt-5 border-t border-slate-200 pt-4">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-600">Recent sessions</h3>
               <div className="mt-2 space-y-2">
-                {sessionsState.data.slice(0, 5).map((session) => (
+                {sessionsState.data.filter(session => session.device_ids.includes(deviceId)).slice(0, 5).map((session) => (
                   <div
                     key={session.session_id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-white/[0.02] px-3 py-2 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-medium text-slate-200">#{session.session_id}</span>
+                      <span className="font-medium text-slate-800">#{session.session_id}</span>
                       <StatusBadge value={session.status} />
                       <span className="text-slate-500">{formatCount(session.observation_count)} checks</span>
                     </div>
@@ -451,9 +449,9 @@ export default function DeviceDetailPage() {
       </div>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <SectionCard title="Recent ping tests" description="The five most recent tests persisted for this device.">
+        <SectionCard collapsed title="Recent ping tests" >
           {device.recent_ping_tests.length === 0 ? (
-            <EmptyState title="No ping tests recorded" description="Run an ICMP test above to create the first stored measurement." />
+            <EmptyState title="No ping tests recorded" description="Recorded connectivity tests will appear here." />
           ) : (
             <div className="table-scroll">
               <table className="data-table">
@@ -469,7 +467,7 @@ export default function DeviceDetailPage() {
                 <tbody>
                   {device.recent_ping_tests.map((test) => (
                     <tr key={test.id}>
-                      <td className="whitespace-nowrap text-xs text-slate-400">{formatDateTime(test.started_at)}</td>
+                      <td className="whitespace-nowrap text-xs text-slate-600">{formatDateTime(test.started_at)}</td>
                       <td>
                         {formatCount(test.probes_received)} / {formatCount(test.probes_sent)}
                       </td>
@@ -486,9 +484,9 @@ export default function DeviceDetailPage() {
           )}
         </SectionCard>
 
-        <SectionCard title="Recent monitoring observations" description="The ten most recent observations for this device.">
+        <SectionCard collapsed title="Recent monitoring observations" >
           {device.recent_observations.length === 0 ? (
-            <EmptyState title="No monitoring observations" description="Start a monitoring session to persist periodic observations." />
+            <EmptyState title="No monitoring observations" description="Recorded monitoring observations will appear here." />
           ) : (
             <div className="table-scroll">
               <table className="data-table">
@@ -502,7 +500,7 @@ export default function DeviceDetailPage() {
                 <tbody>
                   {device.recent_observations.map((observation) => (
                     <tr key={observation.id}>
-                      <td className="whitespace-nowrap text-xs text-slate-400">
+                      <td className="whitespace-nowrap text-xs text-slate-600">
                         {formatDateTime(observation.observed_at)}
                       </td>
                       <td>
@@ -518,11 +516,11 @@ export default function DeviceDetailPage() {
         </SectionCard>
       </div>
 
-      <SectionCard title="Recent security assessments" description="TCP service exposure checks recorded for this device.">
+      <SectionCard collapsed title="Recent security assessments" >
         {device.recent_security_scans.length === 0 ? (
           <EmptyState
             title="No security assessments recorded"
-            description="Open the security page to run an authorized, allowlisted TCP service check."
+            description="Run a service check from Security."
             action={
               <Link to={`/security?device=${device.id}`} className="btn-primary">
                 Open security assessment
@@ -546,8 +544,8 @@ export default function DeviceDetailPage() {
                   <tr key={scan.id}>
                     <td>#{scan.id}</td>
                     <td>{displayText(scan.profile_name)}</td>
-                    <td className="whitespace-nowrap text-xs text-slate-400">{formatDateTime(scan.started_at)}</td>
-                    <td className="whitespace-nowrap text-xs text-slate-400">{formatDateTime(scan.completed_at)}</td>
+                    <td className="whitespace-nowrap text-xs text-slate-600">{formatDateTime(scan.started_at)}</td>
+                    <td className="whitespace-nowrap text-xs text-slate-600">{formatDateTime(scan.completed_at)}</td>
                     <td>
                       <StatusBadge value={scan.status} />
                     </td>

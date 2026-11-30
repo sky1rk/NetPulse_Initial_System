@@ -33,7 +33,7 @@ export default {
         mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "monospace"],
       },
       boxShadow: {
-        card: "0 18px 45px -30px rgba(2, 8, 23, 0.9)",
+        card: "0 2px 5px -2px rgba(33, 55, 84, 0.08)",
       },
     },
   },

@@ -50,10 +50,10 @@ function makeRange(hours: number): { from: string; to: string } {
 }
 
 const TOOLTIP_STYLE = {
-  backgroundColor: "#0b1422",
-  border: "1px solid rgba(255,255,255,0.12)",
+  backgroundColor: "var(--surface)",
+  border: "1px solid var(--line)",
   borderRadius: "0.5rem",
-  color: "#e2e8f0",
+  color: "var(--ink)",
   fontSize: "12px",
 };
 
@@ -77,12 +77,12 @@ function HealthComponents({
       {rows.map((row) => (
         <div key={row.label}>
           <div className="flex items-center justify-between text-xs">
-            <span className="text-slate-400">
+            <span className="text-slate-600">
               {row.label} · weight {row.weight}
             </span>
-            <span className="font-medium text-slate-200">{formatNumber(row.value, "", 0)} / 100</span>
+            <span className="font-medium text-slate-800">{formatNumber(row.value, "", 0)} / 100</span>
           </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
             <div
               className="h-full rounded-full bg-gradient-to-r from-pulse to-pulse-teal"
               style={{ width: `${Math.max(0, Math.min(100, row.value))}%` }}
@@ -149,8 +149,8 @@ export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Performance analytics"
-        description="Latency, packet loss, jitter and availability calculated from stored ping probes and monitoring observations."
+        title="Performance"
+
         actions={
           <button type="button" className="btn-secondary" onClick={refresh} disabled={loading}>
             {loading ? "Refreshing…" : "Refresh window"}
@@ -160,7 +160,7 @@ export default function AnalyticsPage() {
 
       <SectionCard
         title="Analysis window"
-        description="All metrics and charts use the same selected time range and optional device scope."
+
       >
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
           <div>
@@ -183,7 +183,7 @@ export default function AnalyticsPage() {
               ))}
             </select>
             {devicesState.error ? (
-              <p className="mt-1.5 text-xs text-rose-300">
+              <p className="mt-1.5 text-xs text-rose-800">
                 Device list unavailable: {devicesState.error.message}
               </p>
             ) : null}
@@ -230,7 +230,7 @@ export default function AnalyticsPage() {
           {!hasMeasurements ? (
             <EmptyState
               title="No measurements in this window"
-              description="Run a ping test or a monitoring session for the selected scope, or widen the time range. NetPulse does not plot estimated or sample values."
+              description="Choose a wider range or collect a new measurement."
               action={
                 <Link to="/devices" className="btn-primary">
                   Open devices
@@ -239,7 +239,7 @@ export default function AnalyticsPage() {
             />
           ) : (
             <>
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="performance-metrics">
                 <MetricCard
                   label="Average latency"
                   value={formatLatency(summary.avg_latency_ms)}
@@ -262,8 +262,8 @@ export default function AnalyticsPage() {
                 />
                 <MetricCard
                   label="Jitter"
-                  value={summary.jitter_ms === null ? "N/A" : formatNumber(summary.jitter_ms, "ms", 1)}
-                  hint="Mean absolute difference between consecutive successful samples"
+                  value={summary.jitter_ms === null ? "—" : formatNumber(summary.jitter_ms, "ms", 1)}
+
                   tone="blue"
                 />
                 <MetricCard
@@ -282,10 +282,10 @@ export default function AnalyticsPage() {
                 />
               </div>
 
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <div className="grid gap-3">
                 <SectionCard
                   title="Latency history"
-                  description="Successful ICMP samples only. Gaps indicate probes with no reply or no observation."
+
                 >
                   {latencySeries.length === 0 ? (
                     <EmptyState
@@ -303,19 +303,19 @@ export default function AnalyticsPage() {
                       <div className="h-72 w-full">
                         <ResponsiveContainer width="100%" height="100%">
                           <LineChart data={latencySeries} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
-                            <CartesianGrid stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" />
+                            <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" />
                             <XAxis
                               dataKey="timestamp"
                               type="number"
                               scale="time"
                               domain={["dataMin", "dataMax"]}
                               tickFormatter={(value) => formatTime(new Date(Number(value)).toISOString())}
-                              stroke="#64748b"
+                              stroke="var(--muted)"
                               tick={{ fontSize: 11 }}
                               minTickGap={40}
                             />
                             <YAxis
-                              stroke="#64748b"
+                              stroke="var(--muted)"
                               tick={{ fontSize: 11 }}
                               width={58}
                               domain={[0, "auto"]}
@@ -324,7 +324,7 @@ export default function AnalyticsPage() {
                                 value: "Latency (ms)",
                                 angle: -90,
                                 position: "insideLeft",
-                                fill: "#64748b",
+                                fill: "var(--muted)",
                                 fontSize: 11,
                               }}
                             />
@@ -362,8 +362,8 @@ export default function AnalyticsPage() {
                 </SectionCard>
 
                 <SectionCard
-                  title="Network health indicator"
-                  description="NetPulse indicative score, not a recognized industry standard."
+                  collapsed title="Network health indicator"
+                  description="Based on measured latency, loss, and availability."
                   actions={
                     summary.health_score ? (
                       <StatusBadge
@@ -375,14 +375,14 @@ export default function AnalyticsPage() {
                 >
                   {summary.health_score ? (
                     <div className="space-y-4">
-                      <div className="text-3xl font-semibold text-white">
+                      <div className="text-3xl font-semibold text-slate-900">
                         {formatNumber(summary.health_score.score, "", 0)}
                         <span className="ml-1 text-sm font-normal text-slate-500">/ 100</span>
                       </div>
                       <HealthComponents score={summary.health_score} />
                     </div>
                   ) : (
-                    <div className="space-y-2 text-sm leading-relaxed text-slate-400">
+                    <div className="space-y-2 text-sm leading-relaxed text-slate-600">
                       <p>
                         Health is unavailable because a required input is missing. The formula needs latency
                         samples, packet loss and monitoring availability.
@@ -395,10 +395,10 @@ export default function AnalyticsPage() {
                 </SectionCard>
               </div>
 
-              <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+              <div className="grid gap-3">
                 <SectionCard
                   title="Packet loss by interval"
-                  description="Derived by grouping the stored observations into equal time buckets."
+
                 >
                   {lossBuckets.length === 0 ? (
                     <EmptyState
@@ -409,10 +409,10 @@ export default function AnalyticsPage() {
                     <div className="h-64 w-full">
                       <ResponsiveContainer width="100%" height="100%">
                         <BarChart data={lossBuckets} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
-                          <CartesianGrid stroke="rgba(148,163,184,0.12)" strokeDasharray="3 3" vertical={false} />
-                          <XAxis dataKey="timeLabel" stroke="#64748b" tick={{ fontSize: 11 }} minTickGap={28} />
+                          <CartesianGrid stroke="var(--chart-grid)" strokeDasharray="3 3" vertical={false} />
+                          <XAxis dataKey="timeLabel" stroke="var(--muted)" tick={{ fontSize: 11 }} minTickGap={28} />
                           <YAxis
-                            stroke="#64748b"
+                            stroke="var(--muted)"
                             tick={{ fontSize: 11 }}
                             width={48}
                             domain={[0, 100]}
@@ -446,34 +446,34 @@ export default function AnalyticsPage() {
                   </p>
                 </SectionCard>
 
-                <SectionCard title="Calculation details" description="Sample counts, window and explanatory notes from the backend.">
+                <SectionCard collapsed title="Calculation details" >
                   <div className="space-y-3 text-sm">
-                    <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] pb-2">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2">
                       <span className="text-slate-500">Window</span>
-                      <span className="text-right text-xs text-slate-300">
+                      <span className="text-right text-xs text-slate-700">
                         {formatDateTime(summary.window_from)} → {formatDateTime(summary.window_to)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] pb-2">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2">
                       <span className="text-slate-500">Probe samples</span>
-                      <span className="text-slate-200">
+                      <span className="text-slate-800">
                         {formatCount(summary.successful_samples)} / {formatCount(summary.sample_count)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] pb-2">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2">
                       <span className="text-slate-500">Monitoring checks</span>
-                      <span className="text-slate-200">
+                      <span className="text-slate-800">
                         {formatCount(summary.successful_observations)} / {formatCount(summary.observation_count)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] pb-2">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-200 pb-2">
                       <span className="text-slate-500">Scope</span>
-                      <span className="text-slate-200">
+                      <span className="text-slate-800">
                         {summary.device_id === null ? "All devices" : `Device #${summary.device_id}`}
                       </span>
                     </div>
                     {summary.notes.length > 0 ? (
-                      <ul className="space-y-1.5 text-xs text-slate-400">
+                      <ul className="space-y-1.5 text-xs text-slate-600">
                         {summary.notes.map((note, index) => (
                           <li key={`${note}-${index}`}>• {note}</li>
                         ))}

@@ -1,3 +1,5 @@
+import { Icon } from "../components/icons";
+import { useAdmin } from "../components/Access";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -11,9 +13,7 @@ import {
 } from "../components/ui";
 import { useAsync } from "../hooks/useAsync";
 import {
-  displayText,
   formatCount,
-  formatDateTime,
   formatLatency,
   formatLoss,
 } from "../lib/format";
@@ -27,7 +27,10 @@ const STATUS_OPTIONS = [
   { value: "error", label: "Probe error" },
 ];
 
-export default function DevicesPage() {
+export default function DevicesPage({ networkHome = false }: { networkHome?: boolean }) {
+  const admin = useAdmin();
+  const network = useAsync(() => api.networkInfo(), []);
+  const overview = useAsync(() => api.dashboard(), []);
   const [status, setStatus] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -43,28 +46,72 @@ export default function DevicesPage() {
   );
 
   const hasFilters = Boolean(status || search);
+  const summary = overview.data;
+  const distribution = summary ? [
+    { ...STATUS_OPTIONS[1], count: summary.responding_hosts },
+    { ...STATUS_OPTIONS[2], count: summary.no_icmp_hosts },
+    { ...STATUS_OPTIONS[3], count: summary.not_tested_hosts },
+    { ...STATUS_OPTIONS[4], count: Math.max(0, summary.devices_total - summary.responding_hosts - summary.no_icmp_hosts - summary.not_tested_hosts) },
+  ].filter(({ count }) => count > 0) : [];
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Device inventory"
-        description="Devices recorded by discovery, with their latest connectivity observation. A lack of ICMP response is not a definitive offline verdict."
+        title={networkHome ? "Local network" : "Devices"}
+        description={network.data?.network_cidr && (
+          <span className="network-address"><Icon name="topology" className="h-4 w-4" />
+            {network.data.network_cidr}
+            {network.data.local_ipv4 && <span className="network-address-host">{network.data.local_ipv4}</span>}
+          </span>
+        )}
+
         actions={
           <>
-            <Link to="/discovery" className="btn-secondary">
-              Run discovery
-            </Link>
-            <button type="button" className="btn-primary" onClick={refetch} disabled={loading}>
+            {admin && <Link to="/discovery" className="btn-primary">
+              <Icon name="discovery" className="h-4 w-4" />
+              Discover devices
+            </Link>}
+            <button type="button" className="btn-secondary" onClick={() => { refetch(); network.refetch(); overview.refetch(); }} disabled={loading}>
+              <Icon name="refresh" className="h-4 w-4" />
               {loading ? "Refreshing…" : "Refresh"}
             </button>
           </>
         }
       />
 
-      <SectionCard
-        title="Inventory filters"
-        description="Filters apply to the stored device inventory, not to a new network scan."
-      >
+      {summary && (
+        <section className="device-pulse" aria-label="Network device status">
+          <div className="signal-dial">
+            <span className="dial-ring" aria-hidden="true" />
+            <Icon name="pulse" className="dial-pulse" />
+            <strong>{formatCount(summary.devices_total)}</strong>
+            <p>{summary.devices_total === 1 ? "device" : "devices"}</p>
+          </div>
+          <div className="pulse-visual">
+            <h2>Device status</h2>
+            {distribution.length === 0 && <p>Discovered devices will appear here.</p>}
+            <div className="pulse-track" aria-hidden="true">
+              {distribution.map(({ value, count }) => (
+                <span key={value} data-status={value} data-muted={Boolean(status && status !== value)} style={{ flexGrow: count }} />
+              ))}
+            </div>
+            <ul className="pulse-legend" aria-label="Filter by status">
+              {distribution.map(({ value, label, count }) => (
+                <li key={value}>
+                  <button type="button" aria-pressed={status === value} onClick={() => {
+                    setSearchInput("");
+                    setSearch("");
+                    setStatus(status === value ? "" : value);
+                  }}>
+                    <i data-status={value} aria-hidden="true" /><span>{label}</span><b>{count}</b>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
+      <div className="inventory-toolbar">
         <form
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
           onSubmit={(event) => {
@@ -76,13 +123,17 @@ export default function DevicesPage() {
             <label htmlFor="device-search" className="field-label">
               Search
             </label>
-            <input
-              id="device-search"
-              className="field"
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="IP address, hostname, MAC address or vendor"
-            />
+            <div className="inventory-search">
+              <Icon name="search" className="h-4 w-4" />
+              <input
+                id="device-search"
+                type="search"
+                className="field"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Find a device"
+              />
+            </div>
           </div>
           <div className="sm:w-56">
             <label htmlFor="device-status" className="field-label">
@@ -103,7 +154,7 @@ export default function DevicesPage() {
           </div>
           <div className="flex gap-2">
             <button type="submit" className="btn-primary">
-              Apply
+              Search
             </button>
             <button
               type="button"
@@ -119,7 +170,7 @@ export default function DevicesPage() {
             </button>
           </div>
         </form>
-      </SectionCard>
+      </div>
 
       {loading && !data ? <LoadingState label="Loading devices…" /> : null}
 
@@ -141,7 +192,7 @@ export default function DevicesPage() {
 
       {data ? (
         <SectionCard
-          title="Stored devices"
+          title="Devices"
           description={`${formatCount(data.total)} matching device${data.total === 1 ? "" : "s"}${
             data.total > data.items.length ? ` · showing the first ${data.items.length}` : ""
           }`}
@@ -152,7 +203,7 @@ export default function DevicesPage() {
               description={
                 hasFilters
                   ? "Clear the filters to view the full inventory, or run a new discovery scan to look for hosts."
-                  : "Device records are created by an authorized discovery scan. NetPulse does not seed sample devices or fabricate inventory data."
+                  : "Devices appear here after discovery."
               }
               action={
                 hasFilters ? (
@@ -167,53 +218,42 @@ export default function DevicesPage() {
                   >
                     Clear filters
                   </button>
-                ) : (
+                 ) : admin ? (
                   <Link to="/discovery" className="btn-primary">
-                    Open discovery
+                    Discover devices
                   </Link>
-                )
+                ) : undefined
               }
             />
           ) : (
             <div className="table-scroll">
-              <table className="data-table">
+              <table className="data-table device-table">
                 <thead>
                   <tr>
-                    <th>IP address</th>
-                    <th>Hostname</th>
-                    <th>MAC address</th>
-                    <th>Latest observation</th>
+                    <th>Device</th>
+                    <th>Status</th>
                     <th>Latency</th>
-                    <th>Packet loss</th>
-                    <th>Last seen</th>
-                    <th className="text-right">Actions</th>
+                    <th>Loss</th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.items.map((device) => (
                     <tr key={device.id}>
                       <td>
-                        <Link to={`/devices/${device.id}`} className="font-mono text-xs font-medium text-pulse-soft hover:text-white">
-                          {device.ip_address}
+                        <Link to={`/devices/${device.id}`} className="device-identity">
+                          <span className="device-icon"><Icon name="devices" className="h-5 w-5" /></span>
+                          <span>
+                            <strong>{device.hostname || device.ip_address}</strong>
+                            {device.hostname && <small>{device.ip_address}</small>}
+                          </span>
                         </Link>
                       </td>
-                      <td>{displayText(device.hostname)}</td>
-                      <td className="font-mono text-xs">{displayText(device.mac_address)}</td>
-                      <td>
-                        <StatusBadge value={device.latest_observation} />
-                        <div className="mt-1 text-[11px] text-slate-500">
-                          {formatDateTime(device.latest_observation_at)}
-                        </div>
+                      <td><StatusBadge value={device.latest_observation ?? "not_tested"} /></td>
+                      <td className="device-reading">
+                        {device.latest_latency_ms == null ? <span className="missing-reading" aria-label="No latency reading" title="No latency reading">—</span> : formatLatency(device.latest_latency_ms)}
                       </td>
-                      <td className="whitespace-nowrap">{formatLatency(device.latest_latency_ms)}</td>
-                      <td className="whitespace-nowrap">{formatLoss(device.latest_packet_loss_percent)}</td>
-                      <td className="whitespace-nowrap text-xs text-slate-400">
-                        {formatDateTime(device.last_seen)}
-                      </td>
-                      <td className="text-right">
-                        <Link to={`/devices/${device.id}`} className="link whitespace-nowrap text-xs">
-                          Open details
-                        </Link>
+                      <td className="device-reading">
+                        {device.latest_packet_loss_percent == null ? <span className="missing-reading" aria-label="No packet loss reading" title="No packet loss reading">—</span> : formatLoss(device.latest_packet_loss_percent)}
                       </td>
                     </tr>
                   ))}

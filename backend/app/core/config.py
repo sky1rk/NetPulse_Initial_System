@@ -2,7 +2,7 @@
 
 Values can be overridden with ``NETPULSE_*`` environment variables or a
 ``.env`` file in the repository root / backend directory.  Only local-first
-defaults are provided; no cloud services or authentication are configured.
+defaults are provided. Administrative access requires an operator-set password.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -29,6 +30,7 @@ class Settings(BaseSettings):
     api_prefix: str = "/api"
     environment: str = "development"
     log_level: str = "INFO"
+    admin_password: SecretStr = SecretStr("")
 
     data_dir: Path = BACKEND_DIR / "data"
     database_url: str = ""

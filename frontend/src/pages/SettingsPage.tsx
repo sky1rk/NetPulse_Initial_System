@@ -44,8 +44,8 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Settings & runtime"
-        description="Read-only visibility into the local NetPulse deployment. Operational settings come from backend environment variables."
+        title="Settings"
+
         actions={
           <button
             type="button"
@@ -65,7 +65,7 @@ export default function SettingsPage() {
       </Notice>
 
       <div className="grid gap-5 xl:grid-cols-2">
-        <SectionCard title="Backend connection" description="Live values from the health endpoint and frontend build configuration.">
+        <SectionCard title="Backend connection" >
           {health.loading && !health.data ? <LoadingState label="Checking backend…" /> : null}
           {health.error && !health.data ? (
             <ErrorState
@@ -104,7 +104,7 @@ export default function SettingsPage() {
           ) : null}
         </SectionCard>
 
-        <SectionCard title="Detected network context" description="The interface and subnet used for default discovery scope.">
+        <SectionCard title="Detected network context" >
           {network.loading && !network.data ? <LoadingState label="Reading network information…" /> : null}
           {network.error && !network.data ? (
             <ErrorState
@@ -141,48 +141,46 @@ export default function SettingsPage() {
 
       <div className="grid gap-5 xl:grid-cols-2">
         <SectionCard
-          title="Documented bounded defaults"
-          description="These are the project defaults. The running backend may be configured differently through environment variables."
+          collapsed title="Default limits"
+          description="A local configuration file can override these values."
         >
-          <dl className="divide-y divide-white/[0.06]">
+          <dl className="divide-y divide-slate-200">
             {DEFAULT_LIMITS.map(([label, value]) => (
               <div key={label} className="flex flex-col gap-0.5 py-2.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
                 <dt className="text-xs font-semibold uppercase tracking-wider text-slate-500">{label}</dt>
-                <dd className="text-sm text-slate-300 sm:text-right">{value}</dd>
+                <dd className="text-sm text-slate-700 sm:text-right">{value}</dd>
               </div>
             ))}
           </dl>
-          <div className="mt-3 space-y-1.5 rounded-lg border border-white/[0.07] bg-white/[0.02] p-3 text-[11px] text-slate-500">
+          <div className="mt-3 space-y-1.5 rounded-lg border border-slate-200 bg-slate-100 p-3 text-[11px] text-slate-500">
             <p>Common variables: NETPULSE_DATABASE_URL, NETPULSE_MAX_SCAN_HOSTS, NETPULSE_SCAN_CONCURRENCY, NETPULSE_PING_MAX_COUNT, NETPULSE_MONITORING_MIN_INTERVAL_SECONDS, NETPULSE_ALLOWED_PORTS, NETPULSE_LOG_LEVEL.</p>
             <p>Frontend API target: VITE_API_BASE_URL (set in frontend/.env).</p>
           </div>
         </SectionCard>
 
-        <SectionCard title="Local data and safety boundaries" description="What this deployment does and does not do.">
-          <div className="space-y-3 text-sm leading-relaxed text-slate-400">
+        <SectionCard collapsed title="Local data and safety boundaries" >
+          <div className="space-y-3 text-sm leading-relaxed text-slate-600">
             <p>
-              <span className="font-medium text-slate-200">Persistence.</span> SQLite by default at{" "}
+              <span className="font-medium text-slate-800">Persistence.</span> SQLite by default at{" "}
               <span className="font-mono text-xs">backend/data/netpulse.db</span>; generated reports at{" "}
               <span className="font-mono text-xs">backend/data/reports/</span>. Paths can be overridden by backend
               environment variables.
             </p>
             <p>
-              <span className="font-medium text-slate-200">No accounts or cloud services.</span> There is no
-              authentication layer, cloud sync, external telemetry, machine learning, or AI diagnosis. The app is
-              intended for a trusted local deployment.
+              <span className="font-medium text-slate-800">Access roles.</span> Viewers can browse recorded data. Administrators sign in to run checks, manage monitoring, and generate reports.
             </p>
             <p>
-              <span className="font-medium text-slate-200">No exploitation.</span> Security assessment is a limited
+              <span className="font-medium text-slate-800">No exploitation.</span> Security assessment is a limited
               TCP connection check. It does not attempt exploits, credential testing, brute force, stealth or
               evasion.
             </p>
             <p>
-              <span className="font-medium text-slate-200">No invented data.</span> Missing MAC addresses,
+              <span className="font-medium text-slate-800">No invented data.</span> Missing MAC addresses,
               hostnames, latencies and loss values remain unavailable. A failed ping is not recorded as zero
               latency and is not proof that a device is offline.
             </p>
             <p>
-              <span className="font-medium text-slate-200">Authorization required.</span> Discovery and security
+              <span className="font-medium text-slate-800">Authorization required.</span> Discovery and security
               checks require explicit confirmation. Discovery is restricted to private local ranges, and custom
               ranges are disabled unless the backend operator deliberately enables them.
             </p>
@@ -191,8 +189,8 @@ export default function SettingsPage() {
       </div>
 
       <SectionCard
-        title="Current security port allowlist"
-        description="Union of ports exposed by the configured profiles. The backend still enforces its own allowlist."
+        collapsed title="Current security port allowlist"
+
       >
         {profiles.loading && !profiles.data ? <LoadingState label="Loading port profiles…" /> : null}
         {profiles.error && !profiles.data ? (
@@ -207,7 +205,7 @@ export default function SettingsPage() {
             <div className="flex flex-wrap gap-1.5">
               {allowedPorts.length > 0 ? (
                 allowedPorts.map((port) => (
-                  <span key={port} className="chip border-white/10 bg-white/[0.04] text-slate-300">
+                  <span key={port} className="chip border-slate-200 bg-slate-100 text-slate-700">
                     {port}
                   </span>
                 ))
@@ -217,12 +215,12 @@ export default function SettingsPage() {
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               {profiles.data.map((profile) => (
-                <div key={profile.name} className="rounded-lg border border-white/[0.07] bg-white/[0.02] p-3">
-                  <div className="text-sm font-medium text-slate-200">{profile.name.replaceAll("_", " ")}</div>
+                <div key={profile.name} className="rounded-lg border border-slate-200 bg-slate-100 p-3">
+                  <div className="text-sm font-medium text-slate-800">{profile.name.replaceAll("_", " ")}</div>
                   <p className="mt-1 text-xs leading-relaxed text-slate-500">{profile.description}</p>
                   <div className="mt-2 flex flex-wrap gap-1">
                     {profile.ports.map((port) => (
-                      <span key={port.port} className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-400">
+                      <span key={port.port} className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600">
                         {port.port}
                       </span>
                     ))}

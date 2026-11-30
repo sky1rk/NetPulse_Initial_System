@@ -172,7 +172,7 @@ def _collect_data(
 
     summary = analytics_service.get_summary(
         db,
-        device_id=device_ids[0] if len(device_ids) == 1 else None,
+        device_ids=device_ids,
         from_dt=window_from,
         to_dt=window_to,
     )
@@ -204,7 +204,7 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
     story.append(_paragraph("NetPulse Network Diagnostic Report", styles["Title"]))
     story.append(
         _paragraph(
-            f"Report ID: {report_id} &nbsp;&nbsp;|&nbsp;&nbsp; Generated: {_fmt(generated_at)}",
+            f"Report {report_id}  |  Generated {_fmt(generated_at)}",
             styles["ReportSmall"],
         )
     )
@@ -399,7 +399,7 @@ def _write_pdf(path: Path, report_id: int, window_from, window_to, data: dict, g
     )
 
 
-def _write_csv(path: Path, data: dict, window_from, window_to) -> None:
+def _write_csv(path: Path, data: dict, window_from, window_to, generated_at: datetime) -> None:
     headers = [
         "record_type",
         "device_ip",
@@ -413,11 +413,20 @@ def _write_csv(path: Path, data: dict, window_from, window_to) -> None:
         "port_state",
         "service_name",
         "recommendation",
+        "max_latency_ms",
+        "device_count",
+        "sample_count",
     ]
     with path.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.writer(handle)
         writer.writerow(["NetPulse report period", _fmt(window_from), _fmt(window_to)])
         writer.writerow(headers)
+        summary = data["summary"]
+        writer.writerow([
+            "performance_summary", "", "", "", _fmt(generated_at), "",
+            summary["avg_latency_ms"], summary["packet_loss_percent"], "", "", "", "",
+            summary["max_latency_ms"], len(data["devices"]), summary["sample_count"],
+        ])
         for device in data["devices"]:
             observation = data["latest_observations"].get(device.id, {})
             writer.writerow(
@@ -540,7 +549,7 @@ def generate_report(
         if report_format == "pdf":
             _write_pdf(path, report.id, window_from, window_to, data, report.generated_at)
         else:
-            _write_csv(path, data, window_from, window_to)
+            _write_csv(path, data, window_from, window_to, report.generated_at)
         report.file_name = filename
         report.file_path = filename
         report.status = "completed"

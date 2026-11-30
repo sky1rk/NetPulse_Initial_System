@@ -21,10 +21,16 @@ import type {
 } from "../types";
 
 export const API_BASE = (
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
+  import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://127.0.0.1:8000" : window.location.origin)
 ).replace(/\/$/, "");
 
 export const WS_BASE = API_BASE.replace(/^http/i, "ws");
+
+const sessionKey = "netpulse.admin-session";
+export function setAdminToken(token: string | null) {
+  if (token) sessionStorage.setItem(sessionKey, token);
+  else sessionStorage.removeItem(sessionKey);
+}
 
 export class ApiError extends Error {
   code: string;
@@ -58,12 +64,14 @@ export function toApiError(reason: unknown, fallback = "An unexpected client err
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const token = sessionStorage.getItem(sessionKey);
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...init,
       headers: {
         "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(init?.headers || {}),
       },
     });
@@ -82,6 +90,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       payload = null;
     }
     const detail = payload?.detail;
+    if (token && token === sessionStorage.getItem(sessionKey) && detail?.code === "ADMIN_REQUIRED") {
+      setAdminToken(null);
+      window.dispatchEvent(new Event("netpulse-session-ended"));
+    }
     throw new ApiError(
       detail?.code || `HTTP_${response.status}`,
       detail?.message || `The request failed with status ${response.status}.`,
@@ -101,6 +113,11 @@ export function reportDownloadUrl(path: string): string {
 }
 
 export const api = {
+  session: () => request<{ role: "viewer" | "admin" }>("/api/auth/session"),
+  login: (password: string) => request<{ role: "admin"; token: string; expires_in: number }>("/api/auth/login", {
+    method: "POST", body: JSON.stringify({ password }),
+  }),
+  logout: () => request<{ role: "viewer" }>("/api/auth/logout", { method: "POST" }),
   health: () => request<HealthResponse>("/api/health"),
 
   dashboard: () => request<DashboardSummary>("/api/dashboard/summary"),

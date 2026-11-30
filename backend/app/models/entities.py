@@ -1,11 +1,4 @@
-"""SQLAlchemy models based on ``design/DATABASE_ERD.md``.
-
-Documented additions beyond the ERD:
-* ``monitoring_session_devices`` links a session to the monitored devices
-  (the ERD relationship required this join table to be explicit).
-* Optional ``warnings``/``error_message``/``file_name`` columns make partial
-  failures and report metadata visible without inventing measurements.
-"""
+"""SQLAlchemy models for devices, measurements, monitoring, and reports."""
 
 from __future__ import annotations
 
