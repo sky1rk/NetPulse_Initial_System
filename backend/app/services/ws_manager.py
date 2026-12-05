@@ -21,7 +21,7 @@ class ConnectionManager:
         await websocket.send_json(
             {
                 "event": "connection.ready",
-                "message": "Connected to NetPulse monitoring updates.",
+                "message": "Connected to HOPZY monitoring updates.",
             }
         )
 

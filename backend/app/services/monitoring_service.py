@@ -19,7 +19,7 @@ from app.database.base import utcnow
 from app.database.session import SessionLocal
 from app.models import Device, MonitoringObservation, MonitoringSession, MonitoringSessionDevice
 from app.services.connectivity_service import PingUtilityUnavailable, ping_once
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 from app.services.ws_manager import manager
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ class MonitoringManager:
             interval_seconds < settings.monitoring_min_interval_seconds
             or interval_seconds > settings.monitoring_max_interval_seconds
         ):
-            raise NetPulseError(
+            raise HopzyError(
                 "INVALID_MONITORING_INTERVAL",
                 (
                     "Interval must be between "
@@ -52,7 +52,7 @@ class MonitoringManager:
         found_ids = {device.id for device in devices}
         missing = [device_id for device_id in unique_ids if device_id not in found_ids]
         if missing:
-            raise NetPulseError(
+            raise HopzyError(
                 "DEVICE_NOT_FOUND",
                 f"Device(s) not found: {', '.join(str(value) for value in missing)}.",
                 status_code=404,
@@ -67,7 +67,7 @@ class MonitoringManager:
             )
         ).all()
         if active:
-            raise NetPulseError(
+            raise HopzyError(
                 "MONITORING_ALREADY_ACTIVE",
                 "One or more selected devices are already in a running monitoring session.",
                 status_code=409,
@@ -196,7 +196,7 @@ class MonitoringManager:
     def stop(self, db: Session, session_id: int) -> MonitoringSession:
         session = db.get(MonitoringSession, session_id)
         if session is None:
-            raise NetPulseError(
+            raise HopzyError(
                 "MONITORING_SESSION_NOT_FOUND",
                 f"Monitoring session {session_id} was not found.",
                 status_code=404,

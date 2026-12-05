@@ -1,7 +1,7 @@
 """Shared pytest fixtures.
 
 Each test gets an isolated in-memory SQLite database.  The FastAPI dependency is
-overridden so no test touches the developer's local NetPulse database.
+overridden so no test touches the developer's local HOPZY database.
 """
 
 from __future__ import annotations

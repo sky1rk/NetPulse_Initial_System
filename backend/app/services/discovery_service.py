@@ -27,7 +27,7 @@ from app.database.base import utcnow
 from app.models import Device, NetworkScan, NetworkScanDevice
 from app.services import network_info_service
 from app.services.connectivity_service import PingUtilityUnavailable, ping_once
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 logger = logging.getLogger(__name__)
 
@@ -62,7 +62,7 @@ def validate_scan_range(
     allow_custom = settings.allow_custom_scan_range if allow_custom is None else allow_custom
 
     if not confirm_authorized:
-        raise NetPulseError(
+        raise HopzyError(
             "AUTHORIZATION_REQUIRED",
             "You must confirm that you own or are authorized to assess this network.",
             status_code=403,
@@ -70,7 +70,7 @@ def validate_scan_range(
 
     if not requested_cidr:
         if not local_cidr:
-            raise NetPulseError(
+            raise HopzyError(
                 "LOCAL_NETWORK_UNAVAILABLE",
                 "No local subnet could be detected; provide an authorized CIDR explicitly.",
                 status_code=409,
@@ -80,14 +80,14 @@ def validate_scan_range(
     try:
         network = ipaddress.ip_network(requested_cidr, strict=False)
     except ValueError as exc:
-        raise NetPulseError(
+        raise HopzyError(
             "INVALID_SCAN_RANGE", f"'{requested_cidr}' is not a valid CIDR range."
         ) from exc
 
     if network.version != 4:
-        raise NetPulseError("INVALID_SCAN_RANGE", "Only IPv4 ranges are supported.")
+        raise HopzyError("INVALID_SCAN_RANGE", "Only IPv4 ranges are supported.")
     if not network.is_private:
-        raise NetPulseError(
+        raise HopzyError(
             "PUBLIC_RANGE_NOT_ALLOWED",
             "Discovery is restricted to private local networks. Public ranges are not scanned.",
             status_code=403,
@@ -96,13 +96,13 @@ def validate_scan_range(
     # Count first so oversized CIDRs are rejected before allocating host objects.
     host_count = network.num_addresses if network.prefixlen >= 31 else network.num_addresses - 2
     if host_count > max_hosts:
-        raise NetPulseError(
+        raise HopzyError(
             "SCAN_RANGE_TOO_LARGE",
             f"The range contains {host_count} hosts, above the configured maximum of {max_hosts}.",
             status_code=422,
         )
     if host_count == 0:
-        raise NetPulseError("INVALID_SCAN_RANGE", "The range contains no scannable host addresses.")
+        raise HopzyError("INVALID_SCAN_RANGE", "The range contains no scannable host addresses.")
 
     if local_cidr:
         try:
@@ -112,7 +112,7 @@ def validate_scan_range(
         if local_network is not None:
             inside_local = network.subnet_of(local_network) or network == local_network
             if not inside_local and not allow_custom:
-                raise NetPulseError(
+                raise HopzyError(
                     "OUTSIDE_LOCAL_SUBNET",
                     (
                         "The requested range is outside the detected local subnet. "
@@ -121,7 +121,7 @@ def validate_scan_range(
                     status_code=403,
                 )
     elif not allow_custom:
-        raise NetPulseError(
+        raise HopzyError(
             "LOCAL_NETWORK_UNAVAILABLE",
             "The local subnet could not be detected, so a scan cannot be authorised automatically.",
             status_code=409,
@@ -354,7 +354,7 @@ def run_scan(
             started_at=started_at,
         )
         return scan, links, warnings
-    except NetPulseError:
+    except HopzyError:
         raise
     except Exception as exc:
         logger.exception("Discovery scan failed")
@@ -369,7 +369,7 @@ def run_scan(
         )
         db.add(failed)
         db.commit()
-        raise NetPulseError(
+        raise HopzyError(
             "SCAN_FAILED",
             "The discovery scan failed unexpectedly. Review the backend log for details.",
             status_code=500,

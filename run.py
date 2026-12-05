@@ -1,4 +1,4 @@
-"""Serve the compiled NetPulse dashboard and its API on one loopback address."""
+"""Serve the compiled HOPZY dashboard and its API on one loopback address."""
 
 import errno
 import socket
@@ -45,7 +45,7 @@ def main():
             if error.errno != errno.EADDRINUSE and getattr(error, "winerror", None) != 10048:
                 raise
             raise SystemExit(
-                "Port 8000 is already in use. If NetPulse is already running, "
+                "Port 8000 is already in use. If HOPZY is already running, "
                 "open http://127.0.0.1:8000. Otherwise, close the app using that port and retry."
             ) from None
         port = listener.getsockname()[1]

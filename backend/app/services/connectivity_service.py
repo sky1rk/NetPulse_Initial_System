@@ -12,7 +12,6 @@ import math
 import platform
 import re
 import subprocess
-import time
 from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
@@ -21,7 +20,7 @@ from app.core.config import settings
 from app.database.base import utcnow
 from app.models import Device, PingProbe, PingTest
 from app.services import metrics
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +71,6 @@ def _subprocess_kwargs() -> dict:
 def ping_once(ip_address: str, timeout_ms: int) -> ProbeResult:
     """Send one ICMP echo request and report the observed result."""
     command = build_ping_command(ip_address, timeout_ms, count=1)
-    started = time.perf_counter()
     try:
         completed = subprocess.run(
             command,
@@ -98,8 +96,6 @@ def ping_once(ip_address: str, timeout_ms: int) -> ProbeResult:
     success = completed.returncode == 0 and (replied or latency is not None)
 
     if success:
-        if latency is None:
-            latency = round((time.perf_counter() - started) * 1000, 2)
         return ProbeResult(True, latency, None)
 
     if completed.returncode != 0 and not output.strip():
@@ -124,15 +120,15 @@ def execute_ping_test(
     timeout_ms = settings.ping_default_timeout_ms if timeout_ms is None else timeout_ms
 
     if count < 1:
-        raise NetPulseError("INVALID_PROBE_COUNT", "Probe count must be at least 1.")
+        raise HopzyError("INVALID_PROBE_COUNT", "Probe count must be at least 1.")
     if count > settings.ping_max_count:
-        raise NetPulseError(
+        raise HopzyError(
             "INVALID_PROBE_COUNT",
             f"Probe count must not exceed the configured maximum of {settings.ping_max_count}.",
             status_code=422,
         )
     if timeout_ms < settings.ping_min_timeout_ms or timeout_ms > settings.ping_max_timeout_ms:
-        raise NetPulseError(
+        raise HopzyError(
             "INVALID_TIMEOUT",
             (
                 "Timeout must be between "
@@ -166,9 +162,10 @@ def execute_ping_test(
             error_message=None if result.success else result.error_message,
         )
         db.add(probe)
-        if result.success and result.latency_ms is not None:
-            samples.append(result.latency_ms)
+        if result.success:
             received += 1
+            if result.latency_ms is not None:
+                samples.append(result.latency_ms)
         db.flush()
 
     sent = count if utility_error is None else max(0, len(test.probes))
@@ -185,7 +182,7 @@ def execute_ping_test(
             setattr(test, key, value)
         db.commit()
         db.refresh(test)
-        raise NetPulseError("PING_UTILITY_UNAVAILABLE", utility_error, status_code=503)
+        raise HopzyError("PING_UTILITY_UNAVAILABLE", utility_error, status_code=503)
 
     stats = metrics.latency_statistics(samples)
     test.probes_sent = count

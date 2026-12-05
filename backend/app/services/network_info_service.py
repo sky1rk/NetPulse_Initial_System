@@ -174,16 +174,17 @@ def get_network_info() -> dict:
                 )
             )
 
-    if not candidates:
+    eligible = [candidate for candidate in candidates if candidate.is_up is not False]
+    if not eligible:
         warnings.append("No active non-loopback IPv4 interface was detected.")
         return {
             "interface_name": None,
             "local_ipv4": None,
             "subnet_mask": None,
             "network_cidr": None,
-            "default_gateway": gateway,
+            "default_gateway": None,
             "warnings": warnings,
-            "candidates": [],
+            "candidates": [candidate.as_dict() for candidate in candidates],
         }
 
     def sort_key(candidate: InterfaceInfo) -> tuple:
@@ -199,8 +200,10 @@ def get_network_info() -> dict:
             candidate.interface_name or "", bool(candidate.is_up), contains_gateway
         )
 
-    candidates.sort(key=sort_key)
-    primary = candidates[0]
+    primary = min(eligible, key=sort_key)
+    if gateway and ipaddress.IPv4Address(gateway) not in ipaddress.IPv4Network(primary.network_cidr):
+        gateway = None
+        warnings.append("The system default gateway is outside the selected IPv4 subnet.")
     if gateway is None and primary.network_cidr:
         warnings.append(
             "Gateway is unavailable, so gateway-related topology and checks are omitted."

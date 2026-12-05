@@ -1,4 +1,4 @@
-"""Logging configuration for the NetPulse backend."""
+"""Logging configuration for the HOPZY backend."""
 
 from __future__ import annotations
 

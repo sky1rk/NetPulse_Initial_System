@@ -13,7 +13,7 @@ from app.models import (
     PingTest,
     SecurityScan,
 )
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 
 def _latest_ping_tests(db: Session, device_ids: list[int] | None = None) -> dict[int, PingTest]:
@@ -214,7 +214,7 @@ def list_devices(
 def get_device_or_404(db: Session, device_id: int) -> Device:
     device = db.get(Device, device_id)
     if device is None:
-        raise NetPulseError("DEVICE_NOT_FOUND", f"Device {device_id} was not found.", status_code=404)
+        raise HopzyError("DEVICE_NOT_FOUND", f"Device {device_id} was not found.", status_code=404)
     return device
 
 

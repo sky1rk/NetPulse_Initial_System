@@ -33,7 +33,7 @@ from app.models import (
 )
 from app.services import analytics_service, diagnostics_service, network_info_service
 from app.services.devices_service import latest_observations
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 logger = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ _LIMITATIONS = [
     "Hostname and MAC address values are best-effort and may be unavailable.",
     "An open TCP port is an exposure observation, not proof of a vulnerability. No exploit or credential testing is performed.",
     "The logical topology and inferred relationships are not verified physical network connections.",
-    "The health score, when present, is a NetPulse indicative score based on configured thresholds, not an industry standard.",
+    "The health score, when present, is a HOPZY indicative score based on configured thresholds, not an industry standard.",
     "Discovery and TCP checks were bounded to explicitly authorized local targets.",
 ]
 
@@ -197,7 +197,7 @@ def _collect_data(
 def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at) -> list:
     styles = _report_styles()
     story: list = []
-    story.append(_paragraph("NetPulse Network Diagnostic Report", styles["Title"]))
+    story.append(_paragraph("HOPZY Network Diagnostic Report", styles["Title"]))
     story.append(
         _paragraph(
             f"Report {report_id}  |  Generated {_fmt(generated_at)}",
@@ -264,7 +264,7 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
     ]
     if summary["health_score"]:
         score = summary["health_score"]
-        metric_rows.append(["NetPulse indicative health score", f"{score['score']:g} / 100"])
+        metric_rows.append(["HOPZY indicative health score", f"{score['score']:g} / 100"])
         metric_rows.append(
             [
                 "Health components",
@@ -273,7 +273,7 @@ def _pdf_story(report_id: int, window_from, window_to, data: dict, generated_at)
             ]
         )
     else:
-        metric_rows.append(["NetPulse indicative health score", "Insufficient data"])
+        metric_rows.append(["HOPZY indicative health score", "Insufficient data"])
     if summary["sample_count"]:
         measured_rows = [row for row in metric_rows if row[1] != "N/A"]
         story.append(_build_table(measured_rows, [75 * mm, 90 * mm], styles))
@@ -389,15 +389,15 @@ def _write_pdf(path: Path, report_id: int, window_from, window_to, data: dict, g
         rightMargin=18 * mm,
         topMargin=16 * mm,
         bottomMargin=16 * mm,
-        title=f"NetPulse Report {report_id}",
-        author="NetPulse",
+        title=f"HOPZY Report {report_id}",
+        author="HOPZY",
     )
 
     def footer(canvas, doc) -> None:
         canvas.saveState()
         canvas.setFont("Helvetica", 7)
         canvas.setFillColor(colors.HexColor("#5b6b7c"))
-        canvas.drawString(18 * mm, 10 * mm, "NetPulse · Local-first network monitoring report")
+        canvas.drawString(18 * mm, 10 * mm, "HOPZY · Local-first network monitoring report")
         canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
         canvas.restoreState()
 
@@ -428,7 +428,7 @@ def _write_csv(path: Path, data: dict, window_from, window_to, generated_at: dat
     ]
     with path.open("w", newline="", encoding="utf-8-sig") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["NetPulse report period", _fmt(window_from), _fmt(window_to)])
+        writer.writerow(["HOPZY report period", _fmt(window_from), _fmt(window_to)])
         writer.writerow(headers)
         summary = data["summary"]
         writer.writerow([
@@ -518,14 +518,14 @@ def generate_report(
     device_ids: list[int],
 ) -> Report:
     if report_format not in {"pdf", "csv"}:
-        raise NetPulseError("INVALID_REPORT_FORMAT", "Report format must be 'pdf' or 'csv'.")
+        raise HopzyError("INVALID_REPORT_FORMAT", "Report format must be 'pdf' or 'csv'.")
 
     unique_ids = list(dict.fromkeys(device_ids))
     if unique_ids:
         devices = db.scalars(select(Device).where(Device.id.in_(unique_ids))).all()
         missing = [device_id for device_id in unique_ids if device_id not in {d.id for d in devices}]
         if missing:
-            raise NetPulseError(
+            raise HopzyError(
                 "DEVICE_NOT_FOUND",
                 f"Device(s) not found: {', '.join(str(value) for value in missing)}.",
                 status_code=404,
@@ -534,7 +534,7 @@ def generate_report(
     window_to = analytics_service.to_naive_utc(to_dt) or utcnow()
     window_from = analytics_service.to_naive_utc(from_dt) or (window_to - timedelta(days=30))
     if window_from >= window_to:
-        raise NetPulseError("INVALID_TIME_RANGE", "'from' must be earlier than 'to'.")
+        raise HopzyError("INVALID_TIME_RANGE", "'from' must be earlier than 'to'.")
 
     report = Report(
         generated_at=utcnow(),
@@ -550,7 +550,7 @@ def generate_report(
     reports_dir = Path(settings.reports_dir)
     reports_dir.mkdir(parents=True, exist_ok=True)
     timestamp = report.generated_at.strftime("%Y%m%d_%H%M%S")
-    filename = f"netpulse_report_{report.id}_{timestamp}.{report_format}"
+    filename = f"hopzy_report_{report.id}_{timestamp}.{report_format}"
     path = reports_dir / filename
 
     try:
@@ -576,7 +576,7 @@ def generate_report(
                 path.unlink()
             except OSError:
                 pass
-        raise NetPulseError(
+        raise HopzyError(
             "REPORT_GENERATION_FAILED",
             "The report could not be generated. Review the backend log for details.",
             status_code=500,
@@ -586,17 +586,17 @@ def generate_report(
 def resolve_report_file(report: Report) -> Path:
     """Resolve a report file by database ID and refuse path traversal."""
     if report.status != "completed" or not report.file_path:
-        raise NetPulseError(
+        raise HopzyError(
             "REPORT_NOT_READY", "This report is not available for download.", status_code=409
         )
     base = Path(settings.reports_dir).resolve()
     candidate = (base / report.file_path).resolve()
     if base not in candidate.parents and candidate != base:
-        raise NetPulseError(
+        raise HopzyError(
             "REPORT_PATH_INVALID", "The report path is invalid.", status_code=400
         )
     if not candidate.is_file():
-        raise NetPulseError(
+        raise HopzyError(
             "REPORT_FILE_MISSING", "The report file is no longer available.", status_code=404
         )
     return candidate

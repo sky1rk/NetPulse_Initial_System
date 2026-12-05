@@ -74,7 +74,7 @@ def health_score(
     fair_ms: float,
     poor_ms: float,
 ) -> dict | None:
-    """Calculate the optional NetPulse indicative health score.
+    """Calculate the optional HOPZY indicative health score.
 
     Returns ``None`` when any required input is unavailable, so the UI can
     display ``Insufficient data`` instead of a fabricated score.
@@ -92,5 +92,5 @@ def health_score(
         "packet_loss_score": round(loss_score, 1),
         "availability_score": round(avail_score, 1),
         "thresholds": {"good_ms": good_ms, "fair_ms": fair_ms, "poor_ms": poor_ms},
-        "label": "NetPulse indicative score (not an industry standard)",
+        "label": "HOPZY indicative score (not an industry standard)",
     }

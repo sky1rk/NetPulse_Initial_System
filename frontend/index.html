@@ -6,15 +6,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       let theme;
-      try { theme = localStorage.getItem("netpulse.theme"); } catch {}
+      try { theme = localStorage.getItem("hopzy.theme") ?? localStorage.getItem("netpulse.theme"); } catch {}
       document.documentElement.dataset.theme =
         theme === "light" ? "light" : "dark";
     </script>
     <meta
       name="description"
-      content="NetPulse — local-first network monitoring, performance analytics and authorized service assessment."
+      content="HOPZY — local-first network monitoring, performance analytics and authorized service assessment."
     />
-    <title>NetPulse · Network Monitoring</title>
+    <title>HOPZY · Network Monitoring</title>
   </head>
   <body>
     <div id="root"></div>

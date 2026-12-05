@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import ipaddress
+import socket
+from types import SimpleNamespace
 
 import pytest
 
+from app.services import network_info_service
 from app.services.discovery_service import (
     normalize_mac,
     parse_arp_table,
     usable_hosts,
     validate_scan_range,
 )
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 from app.services.network_info_service import network_cidr_for
 
 
@@ -34,31 +37,31 @@ def test_scan_range_accepts_detected_subnet():
 
 
 def test_scan_range_requires_confirmation():
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         validate_scan_range("192.168.1.0/24", "192.168.1.0/24", False)
     assert error.value.code == "AUTHORIZATION_REQUIRED"
 
 
 def test_invalid_cidr_rejected():
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         validate_scan_range("not-a-cidr", "192.168.1.0/24", True)
     assert error.value.code == "INVALID_SCAN_RANGE"
 
 
 def test_public_range_rejected():
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         validate_scan_range("8.8.8.0/24", "192.168.1.0/24", True, allow_custom=True)
     assert error.value.code == "PUBLIC_RANGE_NOT_ALLOWED"
 
 
 def test_outside_local_subnet_rejected():
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         validate_scan_range("10.0.0.0/24", "192.168.1.0/24", True)
     assert error.value.code == "OUTSIDE_LOCAL_SUBNET"
 
 
 def test_host_count_limit_enforced():
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         validate_scan_range("192.168.0.0/16", "192.168.0.0/16", True, max_hosts=256)
     assert error.value.code == "SCAN_RANGE_TOO_LARGE"
 
@@ -84,3 +87,28 @@ def test_arp_parsing_linux_style():
 def test_normalize_mac_rejects_broadcast():
     assert normalize_mac("AA-BB-CC-DD-EE-FF") == "aa:bb:cc:dd:ee:ff"
     assert normalize_mac("ff:ff:ff:ff:ff:ff") is None
+
+
+def test_disconnected_adapter_is_not_selected_for_discovery(monkeypatch):
+    adapter = SimpleNamespace(family=socket.AF_INET, address="192.168.1.35", netmask="255.255.255.0")
+    monkeypatch.setattr(network_info_service, "detect_default_gateway", lambda: "192.168.1.1")
+    monkeypatch.setattr(network_info_service.psutil, "net_if_addrs", lambda: {"Ethernet": [adapter]})
+    monkeypatch.setattr(network_info_service.psutil, "net_if_stats", lambda: {"Ethernet": SimpleNamespace(isup=False)})
+
+    info = network_info_service.get_network_info()
+
+    assert info["network_cidr"] is None
+    assert info["default_gateway"] is None
+    assert info["candidates"][0]["is_up"] is False
+
+
+def test_gateway_outside_primary_subnet_is_omitted(monkeypatch):
+    adapter = SimpleNamespace(family=socket.AF_INET, address="192.168.1.35", netmask="255.255.255.0")
+    monkeypatch.setattr(network_info_service, "detect_default_gateway", lambda: "10.0.0.1")
+    monkeypatch.setattr(network_info_service.psutil, "net_if_addrs", lambda: {"Ethernet": [adapter]})
+    monkeypatch.setattr(network_info_service.psutil, "net_if_stats", lambda: {"Ethernet": SimpleNamespace(isup=True)})
+
+    info = network_info_service.get_network_info()
+
+    assert info["network_cidr"] == "192.168.1.0/24"
+    assert info["default_gateway"] is None

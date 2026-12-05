@@ -1,4 +1,4 @@
-/** Typed API client for the local NetPulse backend. */
+/** Typed API client for the local HOPZY backend. */
 
 import type {
   AnalyticsSummary,
@@ -26,7 +26,7 @@ export const API_BASE = (
 
 export const WS_BASE = API_BASE.replace(/^http/i, "ws");
 
-const sessionKey = "netpulse.admin-session";
+const sessionKey = "hopzy.admin-session";
 export function setAdminToken(token: string | null) {
   if (token) sessionStorage.setItem(sessionKey, token);
   else sessionStorage.removeItem(sessionKey);
@@ -78,7 +78,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   } catch {
     throw new ApiError(
       "BACKEND_UNAVAILABLE",
-      `Cannot reach the NetPulse backend at ${API_BASE}. Confirm that the FastAPI server is running.`,
+      `Cannot reach the HOPZY backend at ${API_BASE}. Confirm that the FastAPI server is running.`,
     );
   }
 
@@ -92,7 +92,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const detail = payload?.detail;
     if (token && token === sessionStorage.getItem(sessionKey) && detail?.code === "ADMIN_REQUIRED") {
       setAdminToken(null);
-      window.dispatchEvent(new Event("netpulse-session-ended"));
+      window.dispatchEvent(new Event("hopzy-session-ended"));
     }
     throw new ApiError(
       detail?.code || `HTTP_${response.status}`,

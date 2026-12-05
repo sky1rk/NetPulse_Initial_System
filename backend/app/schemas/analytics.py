@@ -19,7 +19,7 @@ class HealthScoreOut(BaseModel):
     packet_loss_score: float
     availability_score: float
     thresholds: HealthThresholds
-    label: str = "NetPulse indicative score (not an industry standard)"
+    label: str = "HOPZY indicative score (not an industry standard)"
 
 
 class AnalyticsSummary(BaseModel):

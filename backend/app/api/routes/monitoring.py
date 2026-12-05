@@ -14,7 +14,7 @@ from app.schemas.monitoring import (
     MonitoringStartRequest,
     MonitoringStopResponse,
 )
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 from app.services.monitoring_service import build_session_payload, monitoring_manager
 
 router = APIRouter(prefix="/monitoring", tags=["monitoring"])
@@ -56,7 +56,7 @@ def stop_monitoring(session_id: int, db: Session = Depends(get_db)) -> dict:
 def session_detail(session_id: int, db: Session = Depends(get_db)) -> dict:
     session = db.get(MonitoringSession, session_id)
     if session is None:
-        raise NetPulseError(
+        raise HopzyError(
             "MONITORING_SESSION_NOT_FOUND",
             f"Monitoring session {session_id} was not found.",
             status_code=404,

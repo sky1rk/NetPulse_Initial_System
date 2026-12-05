@@ -23,7 +23,7 @@ function ThemeToggle() {
     <button type="button" className="theme-toggle" aria-label={label} title={label} onClick={() => {
       const theme = dark ? "light" : "dark";
       document.documentElement.dataset.theme = theme;
-      try { localStorage.setItem("netpulse.theme", theme); } catch {}
+      try { localStorage.setItem("hopzy.theme", theme); } catch {}
       setDark(!dark);
     }}>
       <Icon name={dark ? "sun" : "moon"} className="h-5 w-5" />
@@ -62,7 +62,7 @@ export default function AppShell() {
         <aside className="console-rail">
           <Link to="/" className="product">
             <span className="product-mark"><Icon name="pulse" /></span>
-            <span>Net<span className="product-accent">Pulse</span></span>
+            <span>HOP<span className="product-accent">ZY</span></span>
           </Link>
           <nav aria-label="Main navigation">
             {["Network", "Diagnostics", "Workspace"].map(group => <section key={group}>

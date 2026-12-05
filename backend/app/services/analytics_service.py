@@ -22,7 +22,7 @@ from app.models import (
 )
 from app.services import metrics
 from app.services.devices_service import get_device_or_404, latest_observations
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 
 def to_naive_utc(value: datetime | None) -> datetime | None:
@@ -40,11 +40,11 @@ def resolve_window(
     to_value = to_naive_utc(to_dt) or utcnow()
     from_value = to_naive_utc(from_dt) or (to_value - timedelta(hours=settings.analytics_default_window_hours))
     if from_value >= to_value:
-        raise NetPulseError(
+        raise HopzyError(
             "INVALID_TIME_RANGE", "The 'from' timestamp must be earlier than the 'to' timestamp."
         )
     if (to_value - from_value) > timedelta(days=366):
-        raise NetPulseError(
+        raise HopzyError(
             "INVALID_TIME_RANGE", "The requested time range must not exceed 366 days."
         )
     return from_value, to_value

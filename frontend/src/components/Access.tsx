@@ -24,11 +24,11 @@ export function AccessControl({ admin, change }: { admin: boolean; change: (valu
     }
     void refresh();
     const onExpired = () => change(false);
-    window.addEventListener("netpulse-session-ended", onExpired);
+    window.addEventListener("hopzy-session-ended", onExpired);
     return () => {
       current = false;
       window.clearTimeout(timer);
-      window.removeEventListener("netpulse-session-ended", onExpired);
+      window.removeEventListener("hopzy-session-ended", onExpired);
     };
   }, [change, admin]);
 

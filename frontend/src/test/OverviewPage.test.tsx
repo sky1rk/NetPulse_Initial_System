@@ -60,12 +60,12 @@ describe("Overview page", () => {
 
   it("shows a visible backend error instead of crashing", async () => {
     dashboard.mockRejectedValue(
-      new ApiError("BACKEND_UNAVAILABLE", "Cannot reach the NetPulse backend."),
+      new ApiError("BACKEND_UNAVAILABLE", "Cannot reach the HOPZY backend."),
     );
     renderPage();
 
     expect(await screen.findByText("Dashboard unavailable")).toBeInTheDocument();
-    expect(screen.getByText("Cannot reach the NetPulse backend.")).toBeInTheDocument();
+    expect(screen.getByText("Cannot reach the HOPZY backend.")).toBeInTheDocument();
     expect(screen.getByText("BACKEND_UNAVAILABLE")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
   });

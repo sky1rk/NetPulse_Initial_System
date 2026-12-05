@@ -7,7 +7,7 @@ import pytest
 from app.database.base import utcnow
 from app.models import Report
 from app.services import report_service
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 
 @pytest.fixture
@@ -47,13 +47,13 @@ def test_report_with_no_data(db_session, reports_dir):
 
 
 def test_invalid_format_rejected(db_session):
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         report_service.generate_report(db_session, "docx", None, None, [])
     assert error.value.code == "INVALID_REPORT_FORMAT"
 
 
 def test_invalid_device_rejected(db_session):
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         report_service.generate_report(db_session, "pdf", None, None, [999])
     assert error.value.code == "DEVICE_NOT_FOUND"
 
@@ -70,7 +70,7 @@ def test_download_path_traversal_rejected(db_session, reports_dir, tmp_path):
     )
     db_session.add(report)
     db_session.commit()
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         report_service.resolve_report_file(report)
     assert error.value.code == "REPORT_PATH_INVALID"
 
@@ -81,7 +81,7 @@ def test_download_requires_completed_report(db_session, reports_dir):
     )
     db_session.add(report)
     db_session.commit()
-    with pytest.raises(NetPulseError) as error:
+    with pytest.raises(HopzyError) as error:
         report_service.resolve_report_file(report)
     assert error.value.code == "REPORT_NOT_READY"
 

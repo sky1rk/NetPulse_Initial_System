@@ -59,7 +59,7 @@ export default function SettingsPage() {
       />
 
       <Notice tone="warning" title="The UI does not edit backend configuration">
-        Settings are controlled through <span className="font-mono">NETPULSE_*</span> environment variables in the
+        Settings are controlled through <span className="font-mono">HOPZY_*</span> environment variables in the
         repository or backend <span className="font-mono">.env</span> file. Change them there and restart the
         backend. This page never pretends to apply changes it cannot make.
       </Notice>
@@ -153,7 +153,7 @@ export default function SettingsPage() {
             ))}
           </dl>
           <div className="mt-3 space-y-1.5 rounded-lg border border-slate-200 bg-slate-100 p-3 text-[11px] text-slate-500">
-            <p>Common variables: NETPULSE_DATABASE_URL, NETPULSE_MAX_SCAN_HOSTS, NETPULSE_SCAN_CONCURRENCY, NETPULSE_PING_MAX_COUNT, NETPULSE_MONITORING_MIN_INTERVAL_SECONDS, NETPULSE_ALLOWED_PORTS, NETPULSE_LOG_LEVEL.</p>
+            <p>Common variables: HOPZY_DATABASE_URL, HOPZY_MAX_SCAN_HOSTS, HOPZY_SCAN_CONCURRENCY, HOPZY_PING_MAX_COUNT, HOPZY_MONITORING_MIN_INTERVAL_SECONDS, HOPZY_ALLOWED_PORTS, HOPZY_LOG_LEVEL.</p>
             <p>Frontend API target: VITE_API_BASE_URL (set in frontend/.env).</p>
           </div>
         </SectionCard>
@@ -162,7 +162,7 @@ export default function SettingsPage() {
           <div className="space-y-3 text-sm leading-relaxed text-slate-600">
             <p>
               <span className="font-medium text-slate-800">Persistence.</span> SQLite by default at{" "}
-              <span className="font-mono text-xs">backend/data/netpulse.db</span>; generated reports at{" "}
+              <span className="font-mono text-xs">backend/data/hopzy.db</span> on new installations; generated reports at{" "}
               <span className="font-mono text-xs">backend/data/reports/</span>. Paths can be overridden by backend
               environment variables.
             </p>

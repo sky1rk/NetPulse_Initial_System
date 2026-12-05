@@ -8,13 +8,13 @@ from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
-    """Base class for all NetPulse ORM models."""
+    """Base class for all HOPZY ORM models."""
 
 
 def utcnow() -> datetime:
     """Return a naive UTC timestamp.
 
-    SQLite does not preserve timezone information reliably, so NetPulse stores
+    SQLite does not preserve timezone information reliably, so HOPZY stores
     naive UTC datetimes and appends ``Z`` when serialising to the API.
     """
     return datetime.now(timezone.utc).replace(tzinfo=None)

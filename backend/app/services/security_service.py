@@ -1,7 +1,7 @@
 """Limited TCP service exposure checks.
 
 Only a configured allowlist of common ports is accepted.  Checks are simple TCP
-connection attempts with short timeouts and bounded concurrency.  NetPulse does
+connection attempts with short timeouts and bounded concurrency.  HOPZY does
 not perform exploitation, credential testing, stealth or evasion.
 """
 
@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.database.base import utcnow
 from app.models import Device, SecurityFinding, SecurityScan
 from app.services.devices_service import get_device_or_404
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 logger = logging.getLogger(__name__)
 
@@ -133,21 +133,21 @@ def validate_ports(requested: list[int] | None, profile_name: str | None) -> tup
         ports = list(PORT_PROFILES[profile]["ports"])
         label = profile
     else:
-        raise NetPulseError(
+        raise HopzyError(
             "UNKNOWN_PORT_PROFILE",
             f"Unknown port profile '{profile}'. Available profiles: {', '.join(PORT_PROFILES)}.",
             status_code=422,
         )
 
     if not ports:
-        raise NetPulseError("INVALID_PORT_SELECTION", "At least one port must be selected.")
+        raise HopzyError("INVALID_PORT_SELECTION", "At least one port must be selected.")
     if len(ports) > min(32, len(allowlist)):
-        raise NetPulseError(
+        raise HopzyError(
             "INVALID_PORT_SELECTION", "Too many ports were selected for one assessment.", status_code=422
         )
     disallowed = [port for port in ports if port not in allowlist]
     if disallowed:
-        raise NetPulseError(
+        raise HopzyError(
             "PORT_NOT_ALLOWED",
             (
                 "The following ports are not in the configured allowlist: "
@@ -157,7 +157,7 @@ def validate_ports(requested: list[int] | None, profile_name: str | None) -> tup
         )
     invalid = [port for port in ports if port < 1 or port > 65535]
     if invalid:
-        raise NetPulseError("INVALID_PORT_SELECTION", "Ports must be between 1 and 65535.")
+        raise HopzyError("INVALID_PORT_SELECTION", "Ports must be between 1 and 65535.")
     return ports, label
 
 
@@ -169,7 +169,7 @@ def run_security_scan(
     confirm_authorized: bool,
 ) -> tuple[SecurityScan, list[SecurityFinding], list[str]]:
     if not confirm_authorized:
-        raise NetPulseError(
+        raise HopzyError(
             "AUTHORIZATION_REQUIRED",
             "You must confirm that you are authorized to assess this device before a TCP check.",
             status_code=403,
@@ -223,7 +223,7 @@ def run_security_scan(
             db.refresh(finding)
         db.refresh(scan)
         return scan, findings, warnings
-    except NetPulseError:
+    except HopzyError:
         raise
     except Exception as exc:
         logger.exception("Security scan failed for device %s", device_id)
@@ -231,7 +231,7 @@ def run_security_scan(
         scan.completed_at = utcnow()
         scan.error_message = "The assessment failed unexpectedly."
         db.commit()
-        raise NetPulseError(
+        raise HopzyError(
             "SECURITY_SCAN_FAILED",
             "The TCP service assessment failed unexpectedly. Review the backend log.",
             status_code=500,

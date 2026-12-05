@@ -10,7 +10,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, SecretStr
 
 from app.core.config import settings
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 router = APIRouter(prefix="/auth", tags=["access"])
 SESSION_SECONDS = 8 * 60 * 60
@@ -35,16 +35,16 @@ def _is_admin(request: Request) -> bool:
 
 def enforce_access(request: Request) -> None:
     if request.method not in {"GET", "HEAD", "OPTIONS"} and not _is_admin(request):
-        raise NetPulseError("ADMIN_REQUIRED", "Sign in as administrator to use this control.", 403)
+        raise HopzyError("ADMIN_REQUIRED", "Sign in as administrator to use this control.", 403)
 
 
 @router.post("/login")
 def login(payload: LoginRequest, response: Response) -> dict:
     expected = settings.admin_password.get_secret_value()
     if not expected:
-        raise NetPulseError("ADMIN_NOT_CONFIGURED", "Set NETPULSE_ADMIN_PASSWORD on the server and restart it to enable administrator access.", 503)
+        raise HopzyError("ADMIN_NOT_CONFIGURED", "Set HOPZY_ADMIN_PASSWORD on the server and restart it to enable administrator access.", 503)
     if not secrets.compare_digest(expected.encode(), payload.password.get_secret_value().encode()):
-        raise NetPulseError("INVALID_PASSWORD", "The administrator password is incorrect.", 401)
+        raise HopzyError("INVALID_PASSWORD", "The administrator password is incorrect.", 401)
     now = monotonic()
     token = secrets.token_urlsafe(32)
     with _lock:

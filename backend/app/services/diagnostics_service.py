@@ -19,7 +19,7 @@ from app.models import (
     PingTest,
     SecurityScan,
 )
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 _SEVERITY_ORDER = {"warning": 0, "review": 1, "info": 2}
 
@@ -280,7 +280,7 @@ def build_recommendations(db: Session, device_id: int | None = None, *,
     if device_id is not None:
         device = db.get(Device, device_id)
         if device is None:
-            raise NetPulseError(
+            raise HopzyError(
                 "DEVICE_NOT_FOUND", f"Device {device_id} was not found.", status_code=404
             )
         devices = [device]

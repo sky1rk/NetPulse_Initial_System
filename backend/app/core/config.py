@@ -1,6 +1,6 @@
 """Application settings.
 
-Values can be overridden with ``NETPULSE_*`` environment variables or a
+Values can be overridden with ``HOPZY_*`` environment variables or a
 ``.env`` file in the repository root / backend directory.  Only local-first
 defaults are provided. Administrative access requires an operator-set password.
 """
@@ -11,7 +11,13 @@ from functools import lru_cache
 from pathlib import Path
 
 from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import (
+    BaseSettings,
+    DotEnvSettingsSource,
+    EnvSettingsSource,
+    PydanticBaseSettingsSource,
+    SettingsConfigDict,
+)
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 PROJECT_DIR = BACKEND_DIR.parent
@@ -19,13 +25,13 @@ PROJECT_DIR = BACKEND_DIR.parent
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
-        env_prefix="NETPULSE_",
+        env_prefix="HOPZY_",
         env_file=(str(PROJECT_DIR / ".env"), str(BACKEND_DIR / ".env")),
         env_file_encoding="utf-8",
         extra="ignore",
     )
 
-    app_name: str = "NetPulse"
+    app_name: str = "HOPZY"
     app_version: str = "1.0.0"
     api_prefix: str = "/api"
     environment: str = "development"
@@ -71,12 +77,34 @@ class Settings(BaseSettings):
     state_change_threshold: int = 3
     analytics_default_window_hours: int = 24
 
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: EnvSettingsSource,
+        dotenv_settings: DotEnvSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        legacy_env = EnvSettingsSource(settings_cls, env_prefix="NETPULSE_")
+        legacy_dotenv = DotEnvSettingsSource(
+            settings_cls,
+            env_file=dotenv_settings.env_file,
+            env_file_encoding=dotenv_settings.env_file_encoding,
+            env_prefix="NETPULSE_",
+        )
+        return init_settings, env_settings, legacy_env, dotenv_settings, legacy_dotenv, file_secret_settings
+
     def model_post_init(self, __context: object) -> None:  # noqa: D401
         """Create data directories and derive default paths."""
         self.data_dir = Path(self.data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
         if not self.database_url:
-            self.database_url = f"sqlite:///{(self.data_dir / 'netpulse.db').as_posix()}"
+            database = self.data_dir / "hopzy.db"
+            legacy_database = self.data_dir / "netpulse.db"
+            if not database.exists() and legacy_database.is_file():
+                database = legacy_database
+            self.database_url = f"sqlite:///{database.as_posix()}"
         if self.reports_dir is None:
             self.reports_dir = self.data_dir / "reports"
         self.reports_dir = Path(self.reports_dir)

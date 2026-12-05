@@ -13,7 +13,7 @@ from app.database.session import get_db
 from app.models import Report
 from app.schemas.reports import ReportGenerateRequest, ReportListResponse, ReportOut
 from app.services import report_service
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -53,7 +53,7 @@ def list_reports(
 def download(report_id: int, db: Session = Depends(get_db)) -> FileResponse:
     report = db.get(Report, report_id)
     if report is None:
-        raise NetPulseError("REPORT_NOT_FOUND", f"Report {report_id} was not found.", status_code=404)
+        raise HopzyError("REPORT_NOT_FOUND", f"Report {report_id} was not found.", status_code=404)
     path = Path(report_service.resolve_report_file(report))
     media_type = "application/pdf" if report.report_type == "pdf" else "text/csv"
     return FileResponse(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 
-class NetPulseError(Exception):
+class HopzyError(Exception):
     """An expected, user-facing failure."""
 
     def __init__(

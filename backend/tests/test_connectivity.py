@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import subprocess
 
+from types import SimpleNamespace
+
 import pytest
 
 from app.models import PingProbe, PingTest
@@ -98,3 +100,17 @@ def test_bounds_are_enforced(db_session, device):
     with pytest.raises(Exception) as error:
         execute_ping_test(db_session, device, count=1, timeout_ms=999999)
     assert getattr(error.value, "code", "") == "INVALID_TIMEOUT"
+
+
+def test_reply_without_reported_rtt_counts_without_fabricating_latency(db_session, device, monkeypatch):
+    reply = SimpleNamespace(returncode=0, stdout="Reply from 192.168.1.10: TTL=64", stderr="")
+    monkeypatch.setattr(connectivity_service.subprocess, "run", lambda *args, **kwargs: reply)
+
+    result = execute_ping_test(db_session, device, count=1, timeout_ms=500)
+    test = result["test"]
+
+    assert test.probes_received == 1
+    assert test.packet_loss_percent == 0.0
+    assert test.avg_latency_ms is None
+    assert result["jitter_ms"] is None
+    assert test.probes[0].success

@@ -10,7 +10,7 @@ vi.mock("../components/Access", async (importOriginal) => ({
   AccessControl: () => null,
 }));
 
-const preferenceKey = "netpulse.theme";
+const preferenceKey = "hopzy.theme";
 
 function bootstrapTheme() {
   const page = new DOMParser().parseFromString(indexHtml, "text/html");
@@ -37,6 +37,12 @@ describe("application theme", () => {
   it("starts in dark mode without a saved preference", () => {
     bootstrapTheme();
     expect(document.documentElement).toHaveAttribute("data-theme", "dark");
+  });
+
+  it("reads a preference stored before the rename", () => {
+    localStorage.setItem("netpulse.theme", "light");
+    bootstrapTheme();
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
   });
 
   it("restores the light theme chosen with the app toggle", () => {

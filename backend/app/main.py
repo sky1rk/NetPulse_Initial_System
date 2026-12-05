@@ -1,4 +1,4 @@
-"""NetPulse FastAPI application entry point."""
+"""HOPZY FastAPI application entry point."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from app.api.routes import (
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.database.session import SessionLocal, init_db
-from app.services.errors import NetPulseError
+from app.services.errors import HopzyError
 from app.services.monitoring_service import monitoring_manager
 
 logger = logging.getLogger(__name__)
@@ -42,12 +42,12 @@ async def lifespan(_: FastAPI):
     with SessionLocal() as db:
         monitoring_manager.mark_stale_sessions(db)
     yield
-    logger.info("Shutting down NetPulse backend")
+    logger.info("Shutting down HOPZY backend")
     await monitoring_manager.shutdown()
 
 
 app = FastAPI(
-    title="NetPulse API",
+    title="HOPZY API",
     version=__version__,
     description=(
         "Local-first network monitoring, performance analytics and limited security assessment. "
@@ -65,8 +65,8 @@ app.add_middleware(
 )
 
 
-@app.exception_handler(NetPulseError)
-async def netpulse_error_handler(_: Request, exc: NetPulseError) -> JSONResponse:
+@app.exception_handler(HopzyError)
+async def hopzy_error_handler(_: Request, exc: HopzyError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content={
